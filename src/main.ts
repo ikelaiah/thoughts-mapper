@@ -1,3 +1,6 @@
+import { Recovery } from "./recovery";
+import { findNotes, indexed, sameVisit, wikiTitles, type Visit, type Shelf } from "./library";
+import { createNoteEditor } from "./note-editor";
 import {
   arrangeHorizontalThoughtRow,
   arrangeVerticalThoughtColumn,
@@ -61,7 +64,6 @@ import type {
   MapSettings,
   MobileLibraryOptions,
   NodeBox,
-  ParentRelatedOptions,
   PointerMode,
   PointerStart,
   Point,
@@ -81,8 +83,8 @@ import type {
 type ToolbarIconId = "menu" | "details" | "present" | "exit" | "fit" | "settings" | "more";
 
 const toolbarIcons: Record<ToolbarIconId, string> = {
-  menu: '<svg class="toolbar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>',
-  details: '<svg class="toolbar-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 11v5"/><circle class="toolbar-icon-dot" cx="12" cy="8" r="1"/></svg>',
+  menu: '<svg class="toolbar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM9 4v16"/></svg>',
+  details: '<svg class="toolbar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM15 4v16"/></svg>',
   present: '<svg class="toolbar-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M12 16v4M8 20h8"/></svg>',
   exit: '<svg class="toolbar-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M9 9l6 6M15 9l-6 6"/></svg>',
   fit: '<svg class="toolbar-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4H4v4M16 4h4v4M20 16v4h-4M4 16v4h4"/><path d="M9 12h6M12 9v6"/></svg>',
@@ -145,15 +147,15 @@ type PresentationSnapshot = {
   mobileDetailsOpen: boolean;
   mobileCaptureOpen: boolean;
 };
-type CalmDepthLayoutOptions = {
+type DepthLayoutOptions = {
   verticalGap: number;
   sideGap: number;
   rowGap: number;
   selectedX: number;
 };
 const PANEL_WIDTH_RULES: Record<PanelSide, { storageKey: string; defaultValue: number; min: number; max: number }> = {
-  left: { storageKey: "thoughts-mapper:left-panel-width", defaultValue: 320, min: 240, max: 460 },
-  right: { storageKey: "thoughts-mapper:right-panel-width", defaultValue: 360, min: 300, max: 560 },
+  left: { storageKey: "thoughts-mapper:left-panel-width", defaultValue: 272, min: 240, max: 460 },
+  right: { storageKey: "thoughts-mapper:right-panel-width", defaultValue: 346, min: 300, max: 560 },
 };
 let panelWidths: Record<PanelSide, number> = {
   left: readPanelWidth("left"),
@@ -188,14 +190,15 @@ let undoStack: string[] = [];
 let redoStack: string[] = [];
 let showInboxOnly = false;
 let sidebarHidden = false;
-let detailsHidden = false;
+let detailsHidden = window.innerWidth > 720 && window.innerWidth <= 980;
+let extendedConnections = false;
 let newProjectPanelOpen = false;
 let moreMenuOpen = false;
 let inboxReviewOpen = false;
 let inboxReviewIndex = 0;
 let reviewMode: ReviewModeId = "unplaced";
 let noteWorkspaceOpen = false;
-let activeDetailsTab: DetailsTabId = "details";
+let activeDetailsTab: DetailsTabId = "notes";
 let stageView: StageViewId = "map";
 let walkStartId: string | null = null;
 let presentationMode = false;
@@ -213,53 +216,183 @@ let projectControlsHome: Comment | null = null;
 let sidebarActionsHome: Comment | null = null;
 
 const els = collectAppElements();
+let shelf: Shelf = "all";
+let recent: Visit[] = [];
+let trail: Visit[] = [];
+let cursor = -1;
+let navigating = false;
+const recentKey = "thoughts-mapper-recent";
+try {
+  const stored = JSON.parse(localStorage.getItem(recentKey) || "[]");
+  if (Array.isArray(stored)) recent = stored.filter(v => v?.id && v?.projectId).slice(0,50);
+} catch { /* Private browsing can disable local storage. */ }
 
+function visitExists(v: Visit) {
+  const source = v.projectId === appData.activeProjectId ? state : appData.projects.find(p => p.id === v.projectId)?.state;
+  return source?.thoughts.some(t => t.id === v.id);
+}
+
+function nextVisit(step: number) {
+  let index = cursor + step;
+  while (trail[index] && !visitExists(trail[index])) index += step;
+  return index;
+}
+
+function recordVisit() {
+  const v = {projectId: appData.activeProjectId, id: state.selectedId};
+  if (v.id && !navigating && !sameVisit(trail[cursor], v)) {
+    trail = [...trail.slice(0,cursor+1),v].slice(-100);
+    cursor = trail.length-1;
+  }
+  if (v.id && !sameVisit(recent[0],v)) {
+    recent = [v,...recent.filter(r => !sameVisit(r,v))].slice(0,50);
+    try { localStorage.setItem(recentKey,JSON.stringify(recent)); } catch { /* Keep in memory. */ }
+  }
+  els.backButton.disabled = !trail[nextVisit(-1)];
+  els.forwardButton.disabled = !trail[nextVisit(1)];
+}
+
+function openVisit(v: Visit) {
+  activeDetailsTab = "notes";
+  if (v.projectId !== appData.activeProjectId) {
+    els.projectSelect.value = v.projectId;
+    switchProject(v.id);
+    openMobileDetails();
+  } else selectThought(v.id);
+  setDetailsTab("notes");
+}
+
+function moveVisit(step: number) {
+  const index = nextVisit(step);
+  if (!trail[index]) return;
+  cursor = index;
+  navigating = true;
+  try { openVisit(trail[index]); } finally { navigating = false; }
+}
+
+function bindLibrary() {
+  els.markdownFilesInput.onchange = importMarkdown;
+  els.bundleButton.onclick = exportBundle;
+  els.backButton.onclick = () => moveVisit(-1);
+  els.forwardButton.onclick = () => moveVisit(1);
+  els.favoriteButton.onclick = () => {
+    const t = getSelectedThought();
+    if (!t) return;
+    pushHistory();
+    t.favorite = !t.favorite;
+    renderThoughtList();
+    renderDetails();
+    persistState();
+  };
+  els.libraryTabs.querySelectorAll("button").forEach(b => b.onclick = () => {
+    shelf = b.dataset.shelf as Shelf;
+    showInboxOnly = false;
+    renderThoughtList();
+  });
+  let index = -1;
+  els.searchInput.addEventListener("input", () => {
+    index = -1;
+    els.thoughtList.scrollTop = 0;
+  });
+  els.searchInput.onkeydown = event => {
+    if (!["ArrowUp","ArrowDown","Enter"].includes(event.key)) return;
+    event.preventDefault();
+    const rows = [...els.thoughtList.querySelectorAll("button")];
+    if (!rows.length) return;
+    if (event.key === "Enter") {
+      (rows[index] || rows[0]).click();
+      index = -1;
+      return;
+    }
+    index = (index + (event.key === "ArrowUp" ? (index < 0 ? 0 : -1) : 1) + rows.length) % rows.length;
+    rows.forEach((row,i) => row.classList.toggle("highlight",i === index));
+    rows[index].scrollIntoView({block:"nearest"});
+  };
+}
+
+function connectTitle(title: string) {
+  const anchor = state.selectedId;
+  const target = getThoughtByTitle(title);
+  if (!anchor || anchor === target?.id) return;
+  if (!target) {
+    addThought(title,anchor,"related",{select:false});
+    focusPositions = computeFocusPositions(anchor);
+    fitToGraph();
+  } else if (!hasLinkBetween(anchor,target.id)) {
+    addLink(anchor,target.id,"related");
+    persistState();
+  }
+}
+
+const editor = createNoteEditor(els.noteEditor, {
+  thoughts: () => state.thoughts,
+  resolve: getThoughtByTitle,
+  navigate: id => selectThought(id),
+  connect: connectTitle,
+  change: updateSelectedNote,
+});
+
+const recovery = new Recovery();
 init();
 
 async function init() {
   try {
     db = await openDatabase();
-    appData = sanitizeAppData((await loadIndexedState(db)) || seedState);
+    appData = sanitizeAppData((await loadIndexedState(db)) || loadLocalState() || seedState);
   } catch {
     storageMode = "localstorage";
     appData = sanitizeAppData(loadLocalState() || seedState);
   }
   state = clone(getActiveProject().state);
+  await recovery.start(appData,storageMode === "localstorage" ? null : db);
   setupResponsiveManagementSlots();
   applyPanelWidths();
   measureGraph();
   bindEvents();
+  bindWorkspaceTools();
+  bindLibrary();
   syncResponsiveLayout();
   render();
   requestAnimationFrame(fitToGraph);
 }
 
 function persistState() {
-  els.saveState.textContent = "Saving";
+  els.noteSaveState.textContent = els.saveState.textContent = "Saving…";
   clearTimeout(statusTimer);
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    syncActiveProject();
-    if (storageMode === "localstorage") {
-      persistLocalState(appData);
-      els.saveState.textContent = "Saved";
-      return;
-    }
-
-    if (!db) return;
-    persistIndexedState(db, appData).then(() => {
-      els.saveState.textContent = "Saved";
-    }).catch(() => {
-      els.saveState.textContent = "Save failed";
-    });
-  }, 180);
+  saveTimer = window.setTimeout(saveChanges, 180);
 }
+
+async function saveChanges() {
+  saveTimer = undefined;
+  syncActiveProject();
+  try {
+    if (storageMode === "localstorage") persistLocalState(appData);
+    else if (db) await persistIndexedState(db, appData);
+    recovery.changed(appData);
+    if (saveTimer === undefined) els.noteSaveState.textContent = els.saveState.textContent = "Saved";
+  } catch {
+    els.noteSaveState.textContent = els.saveState.textContent = "Save failed";
+    els.noteSaveState.title = "Download a JSON backup from Data before closing the app.";
+  }
+}
+
+function flushChanges() {
+  if (saveTimer !== undefined) {
+    clearTimeout(saveTimer);
+    void saveChanges();
+  }
+}
+window.addEventListener("pagehide",flushChanges);
+document.addEventListener("visibilitychange",() => {
+  if (document.hidden) flushChanges();
+});
 
 function setStatus(message, duration = 1400) {
   els.saveState.textContent = message;
   clearTimeout(statusTimer);
   statusTimer = setTimeout(() => {
-    els.saveState.textContent = "Saved";
+    els.saveState.textContent = els.noteSaveState.textContent || "Saved";
   }, duration);
 }
 
@@ -356,10 +489,10 @@ function bindEvents() {
     onCalmModeChange: () => {
       pushHistory();
       state.settings.calmMode = els.calmModeInput.checked;
-      focusPositions = computeFocusPositions(state.selectedId);
       applySettings();
       renderGraph();
       persistState();
+      fitToGraph();
     },
     onLineThicknessInput: () => {
       pushHistory();
@@ -444,49 +577,6 @@ function bindEvents() {
     },
     openNoteWorkspace,
     closeNoteWorkspace,
-    onNoteInput: () => {
-      updateSelectedNote(els.noteInput.value, "compact");
-    },
-    onNoteBlur: () => {
-      showNotePreview(els.noteInput.value);
-    },
-    onNotePreviewClick: (event) => {
-      const mention = getClosestElement(event.target, "[data-mention-id]");
-      if (mention) {
-        event.stopPropagation();
-        selectThought(mention.dataset.mentionId);
-        return;
-      }
-      startNoteEditing();
-    },
-    onNotePreviewKeydown: (event) => {
-      const mention = getClosestElement(event.target, "[data-mention-id]");
-      if (mention && (event.key === "Enter" || event.key === " ")) {
-        event.preventDefault();
-        selectThought(mention.dataset.mentionId);
-        return;
-      }
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        startNoteEditing();
-      }
-    },
-    onNoteWorkspaceInput: () => {
-      updateSelectedNote(getLiveEditorMarkdown(), "workspace", getLiveEditorCaretOffset());
-    },
-    onNoteWorkspaceKeydown: (event) => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        insertLiveEditorText("\n");
-      } else if (event.key === "Tab") {
-        event.preventDefault();
-        insertLiveEditorText("  ");
-      }
-    },
-    onNoteWorkspacePaste: (event) => {
-      event.preventDefault();
-      insertLiveEditorText(event.clipboardData?.getData("text/plain") || "");
-    },
     onLinkSubmit: (event) => {
       event.preventDefault();
       const target = resolveLinkTarget(els.linkTargetInput.value);
@@ -540,6 +630,11 @@ function bindEvents() {
     onDocumentPointerUp,
     onDocumentPointerDown,
     onKeyDown: (event) => {
+      if (event.defaultPrevented) return;
+      if (noteWorkspaceOpen && event.key === "Escape" && !commandPaletteOpen) {
+        closeNoteWorkspace();
+        return;
+      }
       if (presentationMode && handlePresentationKeyDown(event)) return;
       if ((event.ctrlKey || event.metaKey) && (event.key.toLowerCase() === "p" || event.key === "/")) {
         event.preventDefault();
@@ -638,7 +733,7 @@ function measureGraph() {
 function readPanelWidth(side: PanelSide) {
   const rule = PANEL_WIDTH_RULES[side];
   try {
-    const stored = Number(window.localStorage.getItem(rule.storageKey));
+    const stored = Number(window.localStorage.getItem(rule.storageKey) ?? rule.defaultValue);
     if (Number.isFinite(stored)) return clamp(stored, rule.min, rule.max);
   } catch {
     // Layout preferences are optional; blocked storage should not affect the app.
@@ -819,7 +914,7 @@ function toggleNewProjectPanel() {
   }
 }
 
-function switchProject() {
+function switchProject(targetId?: string) {
   const nextProjectId = els.projectSelect.value;
   if (!nextProjectId || nextProjectId === appData.activeProjectId) return;
   syncActiveProject();
@@ -827,6 +922,7 @@ function switchProject() {
   appData.activeProjectId = nextProjectId;
   state = clone(getActiveProject().state);
   resetProjectSessionState();
+  if (typeof targetId === "string") state.selectedId = targetId;
   render();
   requestAnimationFrame(fitToGraph);
   persistState();
@@ -850,6 +946,7 @@ function createProjectFromSelectedTemplate() {
   render();
   requestAnimationFrame(fitToGraph);
   persistState();
+  els.manageProject.open = false;
   setStatus("Project created");
 }
 
@@ -868,6 +965,8 @@ function renameActiveProject() {
 }
 
 function resetProjectSessionState() {
+  editor.reset();
+  lastNoteEdit = 0;
   undoStack = [];
   redoStack = [];
   showInboxOnly = false;
@@ -932,6 +1031,22 @@ function createTemplateState(template) {
   });
 }
 
+const kindPaths = new Map([
+    ["project","M3 6h7l2 3h9v11H3zM3 9h9"],
+    ["idea","M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9zM10 21h4"],
+    ["question","M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M9 9a3 3 0 1 1 4 3q-1 0-1 2m0 3v.1"],
+    ["resource","M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"],
+    ["person","M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 20a8 6 0 0 1 16 0"]
+  ]);
+
+function kindIcon(kind: string) {
+  const icon = document.createElement("span");
+  icon.className = "kind-symbol";
+  icon.style.setProperty("--kind",getKindDisplayColor(kind));
+  icon.innerHTML = '<svg viewBox="0 0 24 24" class="ui-icon"><path d="' + (kindPaths.get(kind) || "M5 3h10l4 4v14H5zM9 11h6m-6 4h4M14 3v5h5") + '"/></svg>';
+  return icon;
+}
+
 function renderThoughtList() {
   const query = els.searchInput.value.trim().toLowerCase();
   const inboxThoughts = getInboxThoughts();
@@ -946,43 +1061,49 @@ function renderThoughtList() {
   els.inboxCount.textContent = String(inboxThoughts.length);
   els.inboxFilterButton.classList.toggle("active", showInboxOnly);
   els.reviewButton.classList.toggle("active", inboxReviewOpen);
-  const thoughts = state.thoughts
-    .filter((thought) => {
-      const haystack = `${thought.title} ${getKindName(thought.kind)} ${thought.note} ${thought.tags.join(" ")}`.toLowerCase();
-      const matchesQuery = haystack.includes(query);
-      const matchesTag = !tagFilter || thought.tags.includes(tagFilter);
-      const matchesInbox = !showInboxOnly || isInboxThought(thought.id);
-      return matchesQuery && matchesTag && matchesInbox;
-    })
-    .sort((a, b) => a.title.localeCompare(b.title));
-
-  els.thoughtCount.textContent = String(state.thoughts.length);
-  els.thoughtList.replaceChildren(
-    ...thoughts.map((thought) => {
+  recordVisit();
+  els.libraryTabs.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed",String(b.dataset.shelf === shelf)));
+  const thoughts = findNotes(appData,state,query,shelf,recent,tagFilter,showInboxOnly);
+  els.thoughtCount.textContent = String(thoughts.length);
+  els.thoughtList.replaceChildren();
+  let offset = 0;
+  const more = document.createElement("button");
+  more.type = "button";
+  more.textContent = "Show more notes";
+  more.onclick = appendBatch;
+  function appendBatch() {
+    more.remove();
+    els.thoughtList.append(...thoughts.slice(offset,offset+100).map(({thought,projectId,project,kind: kindName,inbox}) => {
       const button = document.createElement("button");
-      button.className = `thought-row${thought.id === state.selectedId ? " active" : ""}`;
+      const active = projectId === appData.activeProjectId && thought.id === state.selectedId;
+      button.className = "thought-row" + (active ? " active" : "");
       button.type = "button";
-      button.addEventListener("click", () => selectThought(thought.id));
-
-      const dot = document.createElement("span");
-      dot.className = "thought-dot";
-      dot.style.background = getKindDisplayColor(thought.kind);
-
+      button.onclick = () => {
+        openVisit({projectId,id:thought.id});
+        if (query) els.searchInput.blur();
+      };
+      const dot = kindIcon(thought.kind);
       const text = document.createElement("span");
       text.className = "thought-row-text";
       const name = document.createElement("span");
       name.className = "thought-name";
-      name.textContent = thought.title;
+      name.textContent = (thought.favorite ? "★ " : "") + thought.title;
       const kind = document.createElement("span");
       kind.className = "thought-kind";
-      kind.textContent = [getKindName(thought.kind), isInboxThought(thought.id) ? "inbox" : "", thought.tags[0] ? `#${thought.tags[0]}` : ""]
+      kind.textContent = [query || shelf !== "all" ? project : kindName, inbox ? "inbox" : "", thought.tags[0] ? `#${thought.tags[0]}` : ""]
         .filter(Boolean)
         .join(" · ");
       text.append(name, kind);
       button.append(dot, text);
       return button;
-    }),
-  );
+    }));
+    offset += 100;
+    if (offset < thoughts.length) els.thoughtList.append(more);
+  }
+  appendBatch();
+  if (!thoughts.length) els.thoughtList.textContent = query || tagFilter ? "No matching thoughts."
+    : showInboxOnly ? "Your inbox is empty."
+    : shelf === "favorites" ? "Use the star above a note to save it here." : "No notes yet.";
 }
 
 function renderDetails() {
@@ -993,6 +1114,9 @@ function renderDetails() {
   renderDetailsTabs();
   if (!selected) return;
 
+  els.favoriteButton.setAttribute("aria-pressed",String(!!selected.favorite));
+  els.favoriteButton.title = selected.favorite ? "Remove from favorites" : "Add to favorites";
+  els.favoriteButton.setAttribute("aria-label",els.favoriteButton.title);
   els.selectedType.textContent = getKindName(selected.kind);
   const selectedKindColor = getKindDisplayColor(selected.kind);
   els.selectedType.style.background = colorWithAlpha(selectedKindColor, isEinkTheme() ? 0.12 : 0.14);
@@ -1000,10 +1124,7 @@ function renderDetails() {
   els.titleInput.value = selected.title;
   renderKindInspector(selected);
   els.tagInput.value = selected.tags.join(", ");
-  if (document.activeElement !== els.noteInput) {
-    els.noteInput.value = selected.note;
-    showNotePreview(selected.note);
-  }
+  editor.load(selected);
   els.openNoteWorkspaceButton.disabled = false;
 
   const candidates = state.thoughts.filter((thought) => thought.id !== selected.id).sort((a, b) => a.title.localeCompare(b.title));
@@ -1042,6 +1163,9 @@ function renderDetails() {
 
   const connected = getConnections(selected.id);
   els.connectionCount.textContent = String(connected.length);
+  const shortcuts = els.noteConnections;
+  shortcuts.replaceChildren();
+  els.shortcutCount.textContent = String(connected.length);
   els.connectionList.replaceChildren(
     ...connected.map(({ linkId, linkName, thought, role }) => {
       const item = document.createElement("div");
@@ -1063,6 +1187,10 @@ function renderDetails() {
       roleBadge.className = "relation-badge";
       roleBadge.textContent = getConnectionRoleLabel(role);
       openButton.append(dot, name, roleBadge);
+      const shortcut = openButton.cloneNode(true) as HTMLButtonElement;
+      shortcut.onclick = () => selectThought(thought.id);
+      shortcut.title = linkName || thought.title;
+      shortcuts.append(shortcut);
 
       const unlinkButton = document.createElement("button");
       unlinkButton.className = "connection-unlink";
@@ -1570,23 +1698,18 @@ function renderDetailsTabs() {
   });
 }
 
-function updateSelectedNote(value: string, source: "compact" | "workspace", caretOffset?: number) {
+let lastNoteEdit = 0;
+
+function updateSelectedNote(value: string) {
   const selected = getSelectedThought();
-  if (!selected) return;
-  pushHistory();
+  if (!selected || selected.note === value) return;
+  // CodeMirror owns typing history. Group bursts for the map-wide undo stack.
+  const now = Date.now();
+  if (now - lastNoteEdit > 800) pushHistory();
+  lastNoteEdit = now;
   selected.note = value;
   touchThought(selected);
-  if (source !== "compact") {
-    els.noteInput.value = value;
-    showNotePreview(value);
-  }
-  if (source === "workspace") {
-    setLiveEditorMarkdown(value);
-    if (caretOffset !== undefined) setLiveEditorCaretOffset(caretOffset);
-  } else if (document.activeElement !== els.noteWorkspaceInput) {
-    setLiveEditorMarkdown(value);
-  }
-  renderThoughtList();
+  if (els.searchInput.value) renderThoughtList();
   renderMentionPanels(selected);
   persistState();
 }
@@ -1606,16 +1729,14 @@ function openNoteWorkspace() {
   closeMoreMenu();
   closeMobileCapture();
   renderNoteWorkspace();
-  requestAnimationFrame(() => {
-    els.noteWorkspaceInput.focus();
-    setLiveEditorCaretOffset(selected.note.length);
-  });
+  requestAnimationFrame(editor.focus);
 }
 
 function closeNoteWorkspace() {
   if (!noteWorkspaceOpen) return;
   noteWorkspaceOpen = false;
   renderNoteWorkspace();
+  els.openNoteWorkspaceButton.focus({ preventScroll: true });
 }
 
 function renderNoteWorkspace() {
@@ -1623,315 +1744,10 @@ function renderNoteWorkspace() {
   const open = noteWorkspaceOpen && Boolean(selected);
   if (noteWorkspaceOpen && !selected) noteWorkspaceOpen = false;
   els.noteWorkspace.hidden = !open;
+  els.appShell.inert = open;
   document.body.classList.toggle("note-workspace-open", open);
-  if (!selected || !open) return;
-  els.noteWorkspaceTitle.textContent = selected.title || "Untitled";
-  if (document.activeElement !== els.noteWorkspaceInput) {
-    setLiveEditorMarkdown(selected.note);
-  }
-}
-
-function insertLiveEditorText(text: string) {
-  const selection = getLiveEditorSelectionOffsets();
-  const value = getLiveEditorMarkdown();
-  const normalizedText = String(text || "").replace(/\r\n?/g, "\n");
-  const nextValue = `${value.slice(0, selection.start)}${normalizedText}${value.slice(selection.end)}`;
-  updateSelectedNote(nextValue, "workspace", selection.start + normalizedText.length);
-}
-
-function setLiveEditorMarkdown(value: string) {
-  const normalized = String(value || "").replace(/\r\n?/g, "\n");
-  const lines = normalized.split("\n");
-  const fragment = document.createDocumentFragment();
-  (lines.length ? lines : [""]).forEach((line) => fragment.append(createLiveEditorLine(line)));
-  els.noteWorkspaceInput.replaceChildren(fragment);
-  els.noteWorkspaceInput.classList.toggle("empty", !normalized.trim());
-}
-
-function createLiveEditorLine(text: string): HTMLElement {
-  const line = document.createElement("div");
-  line.className = `note-live-line ${getLiveEditorLineClass(text)}`.trim();
-  if (text) {
-    line.append(renderLiveEditorLineContent(text));
-  } else {
-    line.append(document.createElement("br"));
-  }
-  return line;
-}
-
-function getLiveEditorLineClass(text: string): string {
-  const line = String(text || "").replace(/\u00a0/g, " ");
-  const heading = line.match(/^(#{1,6})\s/);
-  if (heading) return `heading heading-${heading[1].length}`;
-  if (/^(-{3,}|\*{3,}|_{3,})$/.test(line.trim())) return "rule";
-  if (/^\s*>\s?/.test(line)) return "quote";
-  const task = line.match(/^\s*[-*+]\s+\[([ xX])\]\s+/);
-  if (task) return `task${task[1].toLowerCase() === "x" ? " checked" : ""}`;
-  if (/^\s*\d+\.\s+/.test(line)) return "ordered-list";
-  if (/^\s*[-*+]\s+/.test(line)) return "unordered-list";
-  if (/^```/.test(line.trim())) return "code-fence";
-  return "";
-}
-
-function renderLiveEditorLineContent(text: string): DocumentFragment {
-  const fragment = document.createDocumentFragment();
-  const line = String(text || "").replace(/\u00a0/g, " ");
-
-  const heading = line.match(/^(#{1,6})(\s+)(.*)$/);
-  if (heading) {
-    appendLiveToken(fragment, `${heading[1]}${heading[2]}`, "heading-token");
-    appendLiveInlineMarkdown(fragment, heading[3]);
-    return fragment;
-  }
-
-  if (/^(-{3,}|\*{3,}|_{3,})$/.test(line.trim())) {
-    appendLiveToken(fragment, line, "rule-token");
-    return fragment;
-  }
-
-  const task = line.match(/^(\s*[-*+]\s+\[[ xX]\]\s+)(.*)$/);
-  if (task) {
-    appendLiveToken(fragment, task[1], "prefix task-prefix");
-    appendLiveInlineContainer(fragment, task[2]);
-    return fragment;
-  }
-
-  const ordered = line.match(/^(\s*\d+\.\s+)(.*)$/);
-  if (ordered) {
-    appendLiveToken(fragment, ordered[1], "prefix ordered-prefix");
-    appendLiveInlineContainer(fragment, ordered[2]);
-    return fragment;
-  }
-
-  const unordered = line.match(/^(\s*[-*+]\s+)(.*)$/);
-  if (unordered) {
-    appendLiveToken(fragment, unordered[1], "prefix unordered-prefix");
-    appendLiveInlineContainer(fragment, unordered[2]);
-    return fragment;
-  }
-
-  const quote = line.match(/^(\s*>\s?)(.*)$/);
-  if (quote) {
-    appendLiveToken(fragment, quote[1], "prefix quote-prefix");
-    appendLiveInlineContainer(fragment, quote[2]);
-    return fragment;
-  }
-
-  const codeFence = line.match(/^(\s*```)(.*)$/);
-  if (codeFence) {
-    appendLiveToken(fragment, codeFence[1], "code-fence-token");
-    appendLiveInlineMarkdown(fragment, codeFence[2]);
-    return fragment;
-  }
-
-  appendLiveInlineMarkdown(fragment, line);
-  return fragment;
-}
-
-function appendLiveInlineContainer(parent: Node, text: string) {
-  const content = document.createElement("span");
-  content.className = "note-live-content";
-  appendLiveInlineMarkdown(content, text);
-  parent.appendChild(content);
-}
-
-function appendLiveInlineMarkdown(parent: Node, text: string) {
-  const source = String(text || "");
-  const pattern = /(\[\[[^\]]+\]\]|`[^`]+`|\*\*\*[^*]+\*\*\*|___[^_]+___|\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|\[[^\]]+\]\([^) \t\n]+\)|\*[^*]+\*|_[^_]+_)/g;
-  let cursor = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = pattern.exec(source))) {
-    if (match.index > cursor) {
-      parent.appendChild(document.createTextNode(source.slice(cursor, match.index)));
-    }
-    appendLiveInlineToken(parent, match[0]);
-    cursor = match.index + match[0].length;
-  }
-
-  if (cursor < source.length) {
-    parent.appendChild(document.createTextNode(source.slice(cursor)));
-  }
-}
-
-function appendLiveInlineToken(parent: Node, token: string) {
-  if (token.startsWith("[[") && token.endsWith("]]")) {
-    const label = token.slice(2, -2);
-    appendLiveToken(parent, "[[", "inline-token");
-    appendLiveStyledText(parent, label, getThoughtByTitle(label) ? "mention" : "mention missing");
-    appendLiveToken(parent, "]]", "inline-token");
-    return;
-  }
-
-  if (token.startsWith("`") && token.endsWith("`")) {
-    appendLiveToken(parent, "`", "inline-token");
-    appendLiveStyledText(parent, token.slice(1, -1), "code");
-    appendLiveToken(parent, "`", "inline-token");
-    return;
-  }
-
-  if ((token.startsWith("***") && token.endsWith("***")) || (token.startsWith("___") && token.endsWith("___"))) {
-    appendLiveToken(parent, token.slice(0, 3), "inline-token");
-    appendLiveStyledText(parent, token.slice(3, -3), "bold italic");
-    appendLiveToken(parent, token.slice(-3), "inline-token");
-    return;
-  }
-
-  if ((token.startsWith("**") && token.endsWith("**")) || (token.startsWith("__") && token.endsWith("__"))) {
-    appendLiveToken(parent, token.slice(0, 2), "inline-token");
-    appendLiveStyledText(parent, token.slice(2, -2), "bold");
-    appendLiveToken(parent, token.slice(-2), "inline-token");
-    return;
-  }
-
-  if (token.startsWith("~~") && token.endsWith("~~")) {
-    appendLiveToken(parent, "~~", "inline-token");
-    appendLiveStyledText(parent, token.slice(2, -2), "strike");
-    appendLiveToken(parent, "~~", "inline-token");
-    return;
-  }
-
-  const link = token.match(/^\[([^\]]+)\]\(([^) \t\n]+)\)$/);
-  if (link) {
-    appendLiveToken(parent, "[", "inline-token");
-    appendLiveStyledText(parent, link[1], "link");
-    appendLiveToken(parent, `](${link[2]})`, "inline-token");
-    return;
-  }
-
-  if ((token.startsWith("*") && token.endsWith("*")) || (token.startsWith("_") && token.endsWith("_"))) {
-    appendLiveToken(parent, token[0], "inline-token");
-    appendLiveStyledText(parent, token.slice(1, -1), "italic");
-    appendLiveToken(parent, token.slice(-1), "inline-token");
-    return;
-  }
-
-  parent.appendChild(document.createTextNode(token));
-}
-
-function appendLiveToken(parent: Node, text: string, className = "") {
-  const token = document.createElement("span");
-  token.className = `note-live-token ${className}`.trim();
-  token.textContent = text;
-  parent.appendChild(token);
-}
-
-function appendLiveStyledText(parent: Node, text: string, className: string) {
-  const span = document.createElement("span");
-  span.className = `note-live-styled ${className}`.trim();
-  span.textContent = text;
-  parent.appendChild(span);
-}
-
-function getLiveEditorLines(): HTMLElement[] {
-  return [...els.noteWorkspaceInput.querySelectorAll<HTMLElement>(".note-live-line")];
-}
-
-function getLiveLineText(line: HTMLElement): string {
-  return (line.textContent || "").replace(/\u00a0/g, " ");
-}
-
-function getLiveEditorMarkdown(): string {
-  const lines = getLiveEditorLines();
-  if (lines.length) return lines.map(getLiveLineText).join("\n");
-  return (els.noteWorkspaceInput.textContent || "").replace(/\r\n?/g, "\n");
-}
-
-function getLiveEditorSelectionOffsets(): { start: number; end: number } {
-  const selection = window.getSelection();
-  if (!selection || !selection.anchorNode || !selection.focusNode) {
-    const end = getLiveEditorMarkdown().length;
-    return { start: end, end };
-  }
-  if (!els.noteWorkspaceInput.contains(selection.anchorNode) || !els.noteWorkspaceInput.contains(selection.focusNode)) {
-    const end = getLiveEditorMarkdown().length;
-    return { start: end, end };
-  }
-  const anchor = getLiveEditorOffsetForNode(selection.anchorNode, selection.anchorOffset);
-  const focus = getLiveEditorOffsetForNode(selection.focusNode, selection.focusOffset);
-  return {
-    start: Math.min(anchor, focus),
-    end: Math.max(anchor, focus),
-  };
-}
-
-function getLiveEditorCaretOffset(): number {
-  return getLiveEditorSelectionOffsets().end;
-}
-
-function getLiveEditorOffsetForNode(node: Node, nodeOffset: number): number {
-  const lines = getLiveEditorLines();
-  const line = getLiveEditorLineFromNode(node);
-  const lineIndex = line ? lines.indexOf(line) : -1;
-  if (!line || lineIndex < 0) return getLiveEditorMarkdown().length;
-  const previousOffset = lines
-    .slice(0, lineIndex)
-    .reduce((total, item) => total + getLiveLineText(item).length + 1, 0);
-
-  try {
-    const range = document.createRange();
-    range.selectNodeContents(line);
-    range.setEnd(node, nodeOffset);
-    return previousOffset + range.toString().length;
-  } catch {
-    return previousOffset + getLiveLineText(line).length;
-  }
-}
-
-function getLiveEditorLineFromNode(node: Node | null): HTMLElement | null {
-  if (!node) return null;
-  const element = node instanceof Element ? node : node.parentElement;
-  return element?.closest(".note-live-line") as HTMLElement | null;
-}
-
-function setLiveEditorCaretOffset(offset: number) {
-  const lines = getLiveEditorLines();
-  if (!lines.length) return;
-  let remaining = clamp(offset, 0, getLiveEditorMarkdown().length);
-  for (let index = 0; index < lines.length; index += 1) {
-    const line = lines[index];
-    const text = getLiveLineText(line);
-    if (remaining <= text.length || index === lines.length - 1) {
-      setCaretInLiveEditorLine(line, remaining);
-      return;
-    }
-    remaining -= text.length + 1;
-  }
-}
-
-function setCaretInLiveEditorLine(line: HTMLElement, offset: number) {
-  const selection = window.getSelection();
-  if (!selection) return;
-  const range = document.createRange();
-
-  const targetOffset = clamp(offset, 0, getLiveLineText(line).length);
-  const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
-  let remaining = targetOffset;
-  let lastTextNode: Text | null = null;
-  let current = walker.nextNode() as Text | null;
-
-  while (current) {
-    lastTextNode = current;
-    if (remaining <= current.data.length) {
-      range.setStart(current, remaining);
-      range.collapse(true);
-      selection.removeAllRanges();
-      selection.addRange(range);
-      return;
-    }
-    remaining -= current.data.length;
-    current = walker.nextNode() as Text | null;
-  }
-
-  if (lastTextNode) {
-    range.setStart(lastTextNode, lastTextNode.data.length);
-  } else {
-    range.setStart(line, 0);
-  }
-
-  range.collapse(true);
-  selection.removeAllRanges();
-  selection.addRange(range);
+  editor.move(open ? els.noteWorkspaceInput : els.noteSlot);
+  if (open) els.noteWorkspaceTitle.textContent = selected.title || "Untitled";
 }
 
 function renderKindInspector(selected) {
@@ -2004,6 +1820,11 @@ function renderKindSettings() {
 }
 
 function renderGraph() {
+  const depth = els.depthToggle;
+  depth.hidden = !isCalmMode() || !getGraphFocusId();
+  depth.setAttribute("aria-pressed", String(extendedConnections));
+  depth.title = extendedConnections ? "Show direct connections only" : "Show extended connections";
+  depth.setAttribute("aria-label", depth.title);
   const zoomPercent = Math.round(state.view.scale * 100);
   const zoomLabel = `Zoom ${zoomPercent}%`;
   els.zoomFactor.value = `${zoomPercent}%`;
@@ -2034,7 +1855,6 @@ function renderGraph() {
     isCalmMode,
     isMobileLayout,
     isInboxThought,
-    trimLabel,
     svg,
   });
 }
@@ -2175,6 +1995,7 @@ function deleteSelectedThought() {
   const approved = window.confirm(`Delete "${selected.title}"?`);
   if (!approved) return;
   const fromPositions = getVisualPositions();
+  checkpoint();
   const deletedThought = clone(selected);
   const deletedPosition = fromPositions.get(selected.id) || selected;
   const deletedBox = getNodeBox(selected.id);
@@ -2203,10 +2024,12 @@ function deleteSelectedThought() {
 }
 
 function selectThought(id: string | null, options: SelectThoughtOptions = {}) {
+  lastNoteEdit = 0;
   clearPendingGraphTransition();
   selectedLinkId = null;
   if (id && isInboxThought(id)) {
     state.selectedId = id;
+    activeDetailsTab = "details";
     openMobileDetails();
     renderThoughtList();
     renderDetails();
@@ -2268,8 +2091,9 @@ function getFocusView(id, positions = computeFocusPositions(id)) {
   const selected = getThought(id);
   if (!selected) return null;
   const focusIds = getFocusFamilyIds(id);
-  const paddingX = 180;
-  const paddingY = 145;
+  if (isCalmMode() && extendedConnections) return getFitView(positions);
+  const paddingX = isMobileLayout() ? 14 : 42;
+  const paddingY = 105;
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
@@ -2294,7 +2118,7 @@ function getFocusView(id, positions = computeFocusPositions(id)) {
   maxY += paddingY;
   const width = Math.max(maxX - minX, 1);
   const height = Math.max(maxY - minY, 1);
-  const scale = clamp(Math.min(graphRect.width / width, graphRect.height / height), 0.5, 1.35);
+  const scale = clamp(Math.min(graphRect.width / width, graphRect.height / height), 0.4, 1.18);
   return {
     scale,
     x: -((minX + maxX) / 2) * scale,
@@ -2399,7 +2223,7 @@ function animateCamera({
   stopFocusAnimation();
   const fromView = { ...state.view };
   const start = performance.now();
-  const duration = 560;
+  const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 390;
 
   focusAnimation = requestAnimationFrame(function tick(now) {
     const progress = clamp((now - start) / duration, 0, 1);
@@ -2440,93 +2264,61 @@ function computeFocusPositions(selectedId = state.selectedId) {
   const children = getChildThoughts(selectedId);
   const related = getRelatedThoughts(selectedId);
   const directIds = new Set([selectedId, ...parents.map((thought) => thought.id), ...children.map((thought) => thought.id), ...related.map((thought) => thought.id)]);
-  const siblings = isCalmMode()
-    ? []
-    : getSiblingThoughts(selectedId).filter((thought) => !directIds.has(thought.id));
-  const secondAncestors = getAncestorEntries(selectedId, 2)
-    .filter((entry) => entry.depth > 1 && !directIds.has(entry.thought.id))
-    .map((entry) => entry.thought);
-  const secondDescendants = getDescendantEntries(selectedId, 2)
-    .filter((entry) => entry.depth > 1 && !directIds.has(entry.thought.id))
-    .map((entry) => entry.thought);
-  const parentRelated = getParentRelatedContextEntries(selectedId, directIds);
   const selectedBox = getNodeBox(selected.id);
-  const verticalGap = isMobileLayout() ? 170 : 210;
-  const sideGap = isMobileLayout() ? 74 : 94;
-  const secondaryGap = isMobileLayout() ? 138 : 168;
+  const left = related.filter((_, i) => i % 2 === 0);
+  const right = related.filter((_, i) => i % 2 === 1);
+  const columnLength = Math.max(left.length, right.length);
+  const verticalGap = Math.max(isMobileLayout() ? 156 : 186, columnLength * 52 + 58);
+  const sideGap = isMobileLayout() ? 38 : 78;
   const rowGap = isMobileLayout() ? 24 : 34;
   positions.set(selected.id, { x: selected.x, y: selected.y });
 
   arrangeHorizontalThoughtRow(positions, parents, selected.x, selected.y - verticalGap, getNodeBox, { gap: rowGap });
-  arrangeVerticalThoughtColumn(positions, related, selected.x - selectedBox.width / 2 - sideGap, selected.y, getNodeBox, {
+  arrangeVerticalThoughtColumn(positions, left, selected.x - selectedBox.width / 2 - sideGap, selected.y, getNodeBox, {
     gap: rowGap,
     side: "left",
   });
-  arrangeVerticalThoughtColumn(positions, siblings, selected.x + selectedBox.width / 2 + sideGap, selected.y, getNodeBox, {
+  arrangeVerticalThoughtColumn(positions, right, selected.x + selectedBox.width / 2 + sideGap, selected.y, getNodeBox, {
     gap: rowGap,
     side: "right",
   });
   arrangeHorizontalThoughtRow(positions, children, selected.x, selected.y + verticalGap, getNodeBox, { gap: rowGap });
 
-  if (isCalmMode()) {
-    arrangeCalmDepthContext(
-      positions,
-      selected.id,
-      new Set([selected.id, ...parents.map((thought) => thought.id), ...children.map((thought) => thought.id), ...related.map((thought) => thought.id)]),
-      {
-        verticalGap: isMobileLayout() ? 118 : 142,
-        sideGap: Math.max(48, sideGap * 0.72),
-        rowGap: isMobileLayout() ? 20 : 28,
-        selectedX: selected.x,
-      },
-    );
-  } else {
-    arrangeParentRelatedContext(positions, parentRelated, {
-      gap: rowGap,
-      sideGap: Math.max(44, sideGap * 0.72),
-    });
-    arrangeHorizontalThoughtRow(positions, uniqueThoughts(secondAncestors), selected.x, selected.y - verticalGap - secondaryGap, getNodeBox, {
-      gap: rowGap,
-    });
-    arrangeHorizontalThoughtRow(positions, uniqueThoughts(secondDescendants), selected.x, selected.y + verticalGap + secondaryGap, getNodeBox, {
-      gap: rowGap,
-    });
-  }
+  if (isCalmMode() && !extendedConnections && !isInboxThought(selected.id)) return positions;
 
-  if (!parents.length && !children.length && !siblings.length && !related.length) {
-    positions.set(selected.id, { x: selected.x, y: selected.y });
-  }
-  if (!isCalmMode()) {
-    resolveThoughtOverlaps(positions, getGraphThoughts(), getNodeBox, {
-      gap: isMobileLayout() ? 24 : 30,
-      lockedIds: [selected.id],
-    });
-  }
+  // Place each branch relative to its own anchor before resolving collisions.
+  const arranged = new Set(directIds);
+  arrangeDepthContext(positions, selected.id, arranged, {
+    verticalGap,
+    sideGap,
+    rowGap,
+    selectedX: selected.x,
+  });
+  const showAll = !isCalmMode() || isInboxThought(selected.id);
+  resolveThoughtOverlaps(positions, getGraphThoughts().filter(t => showAll || arranged.has(t.id)), getNodeBox, {
+    gap: isMobileLayout() ? 24 : 30,
+    lockedIds: directIds,
+  });
   return positions;
 }
 
-function arrangeCalmDepthContext(
+function arrangeDepthContext(
   positions: PositionMap,
   selectedId: string,
   arrangedIds: Set<string>,
-  options: CalmDepthLayoutOptions,
+  options: DepthLayoutOptions,
 ): void {
   const graphIds = new Set(getGraphThoughts().map((thought) => thought.id));
   if (!graphIds.has(selectedId)) return;
 
   const queue = [selectedId, ...[...arrangedIds].filter((id) => id !== selectedId)];
   const queuedIds = new Set(queue);
-  const depthById = new Map<string, number>([[selectedId, 0]]);
-  arrangedIds.forEach((id) => {
-    if (id !== selectedId) depthById.set(id, 1);
-  });
 
   const takeUnarranged = (thoughts: Thought[]): Thought[] =>
     uniqueThoughts(thoughts).filter((thought) => graphIds.has(thought.id) && !arrangedIds.has(thought.id));
-  const enqueue = (thoughts: Thought[], depth: number): void => {
+  const enqueue = (thoughts: Thought[]): void => {
     thoughts.forEach((thought) => {
       arrangedIds.add(thought.id);
-      depthById.set(thought.id, depth);
       if (queuedIds.has(thought.id)) return;
       queue.push(thought.id);
       queuedIds.add(thought.id);
@@ -2539,21 +2331,32 @@ function arrangeCalmDepthContext(
     const anchorPosition = positions.get(anchorId) || anchor;
     if (!anchor || !anchorPosition) continue;
 
-    const anchorDepth = depthById.get(anchorId) ?? 0;
-    const nextDepth = anchorDepth + 1;
-    const verticalGap = getCalmLayoutGap(nextDepth, options.verticalGap);
-    const sideGap = getCalmLayoutGap(nextDepth, options.sideGap);
+    const verticalGap = options.verticalGap;
+    const sideGap = options.sideGap;
     const anchorBox = getNodeBox(anchorId);
 
     const parents = takeUnarranged(getParentThoughts(anchorId));
     arrangeHorizontalThoughtRow(positions, parents, anchorPosition.x, anchorPosition.y - verticalGap, getNodeBox, { gap: options.rowGap });
-    enqueue(parents, nextDepth);
+    enqueue(parents);
 
     const children = takeUnarranged(getChildThoughts(anchorId));
     arrangeHorizontalThoughtRow(positions, children, anchorPosition.x, anchorPosition.y + verticalGap, getNodeBox, { gap: options.rowGap });
-    enqueue(children, nextDepth);
+    enqueue(children);
 
     const related = takeUnarranged(getRelatedThoughts(anchorId));
+    // Balance lateral branches at the central axis, then grow outwards.
+    if (anchorPosition.x === options.selectedX && related.length > 1) {
+      for (const side of ["left", "right"] as const) {
+        const column = related.filter((_, i) => i % 2 === (side === "left" ? 0 : 1));
+        const offset = (anchorBox.width / 2 + sideGap) * (side === "left" ? -1 : 1);
+        arrangeVerticalThoughtColumn(positions, column, anchorPosition.x + offset, anchorPosition.y, getNodeBox, {
+          gap: options.rowGap,
+          side,
+        });
+      }
+      enqueue(related);
+      continue;
+    }
     const side = anchorPosition.x < options.selectedX ? "left" : "right";
     const edgeX = side === "left"
       ? anchorPosition.x - anchorBox.width / 2 - sideGap
@@ -2562,32 +2365,8 @@ function arrangeCalmDepthContext(
       gap: options.rowGap,
       side,
     });
-    enqueue(related, nextDepth);
+    enqueue(related);
   }
-}
-
-function getCalmLayoutGap(depth: number, baseGap: number): number {
-  return Math.max(baseGap * 0.68, baseGap * getCalmDepthStyle(depth).scale);
-}
-
-function arrangeParentRelatedContext(positions: PositionMap, entries: { parentId: string; thought: Thought }[], options: ParentRelatedOptions = {}) {
-  if (!entries.length) return;
-  const byParent = new Map();
-  entries.forEach((entry) => {
-    if (!byParent.has(entry.parentId)) byParent.set(entry.parentId, []);
-    byParent.get(entry.parentId).push(entry.thought);
-  });
-
-  byParent.forEach((thoughts, parentId) => {
-    const parent = getThought(parentId);
-    const parentPosition = positions.get(parentId) || parent;
-    if (!parent || !parentPosition) return;
-    const parentBox = getNodeBox(parentId);
-    arrangeVerticalThoughtColumn(positions, uniqueThoughts(thoughts), parentPosition.x - parentBox.width / 2 - (options.sideGap ?? 68), parentPosition.y, getNodeBox, {
-      gap: options.gap ?? 34,
-      side: "left",
-    });
-  });
 }
 
 function getVisualPositions() {
@@ -2630,6 +2409,10 @@ function getCalmDepthStyles(id: string | null): Map<string, GraphDepthStyle> {
   const styles = new Map<string, GraphDepthStyle>();
   if (!isCalmMode() || !id || isInboxThought(id)) return styles;
 
+  if (!extendedConnections) {
+    for (const key of getDirectFocusFamilyIds(id)) styles.set(key, getCalmDepthStyle(1));
+    return styles;
+  }
   const graphIds = new Set(getGraphThoughts().map((thought) => thought.id));
   if (!graphIds.has(id)) return styles;
 
@@ -3259,7 +3042,50 @@ function keepInboxReviewThought() {
   renderInboxReview();
 }
 
+function showCaptureForm(open: boolean) {
+  els.quickCaptureForm.hidden = !open;
+  els.captureToggle.setAttribute("aria-expanded", String(open));
+}
+
+function bindWorkspaceTools() {
+  for (const side of ["left", "right"] as const) {
+    const handle = side === "left" ? els.leftResizeHandle : els.rightResizeHandle;
+    handle.addEventListener("keydown", event => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      const delta = event.key === "ArrowLeft" ? -16 : 16;
+      setPanelWidth(side, panelWidths[side] + (side === "left" ? delta : -delta));
+      persistPanelWidths();
+    });
+  }
+  const manage = els.manageProject;
+  document.addEventListener("click", event => {
+    if (!manage.contains(event.target as Node)) manage.open = false;
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      manage.open = false;
+      showCaptureForm(false);
+    }
+  });
+  els.captureToggle.onclick = () => {
+    if (els.quickCaptureForm.hidden) focusQuickCapture();
+    else showCaptureForm(false);
+  };
+  els.addConnection.onclick = () => {
+    setDetailsTab("links");
+    els.linkTargetInput.focus();
+  };
+  els.depthToggle.onclick = () => {
+    extendedConnections = !extendedConnections;
+    fitToGraph();
+  };
+  els.zoomIn.onclick = () => zoomMap(1.1, 0, 0);
+  els.zoomOut.onclick = () => zoomMap(1 / 1.1, 0, 0);
+}
+
 function focusQuickCapture() {
+  closeNoteWorkspace();
   if (isMobileLayout()) {
     openMobileCapture();
     return;
@@ -3270,6 +3096,7 @@ function focusQuickCapture() {
     measureGraph();
     renderGraph();
   }
+  showCaptureForm(true);
   els.quickCaptureInput.focus();
   els.quickCaptureInput.select();
 }
@@ -3511,6 +3338,7 @@ function onQuickCaptureSubmit(event) {
   if (!title) return;
   addThought(title, null, "parent-of", { select: false });
   els.quickCaptureInput.value = "";
+  showCaptureForm(false);
   render();
   setStatus("Captured to inbox");
 }
@@ -3531,6 +3359,23 @@ function renderMentionPanels(selected) {
   if (!selected) return;
   const backlinks = getBacklinks(selected);
   const mentions = getMentionSuggestions(selected);
+  els.referencesList.replaceChildren();
+  function referenceGroup(label: string, items: {title: string; action: () => void}[]) {
+    if (!items.length) return;
+    const heading = document.createElement("div");
+    heading.className = "connections-heading";
+    heading.textContent = label + " · " + items.length;
+    els.referencesList.append(heading);
+    for (const item of items) {
+      const button = document.createElement("button");
+      button.textContent = item.title;
+      button.onclick = item.action;
+      els.referencesList.append(button);
+    }
+  }
+  referenceGroup("Create linked notes",indexed(selected).mentions.filter(title => !getThoughtByTitle(title))
+    .map(title => ({title:"+ " + title, action:() => connectTitle(title)})));
+  referenceGroup("Backlinks",backlinks.map(t => ({title:"↖ " + t.title, action:() => openVisit({projectId:appData.activeProjectId,id:t.id})})));
   els.backlinkCount.textContent = String(backlinks.length);
   els.mentionCount.textContent = String(mentions.length);
   els.backlinkList.replaceChildren(
@@ -3653,7 +3498,7 @@ function getBacklinks(selected) {
   const needle = selected.title.toLowerCase();
   return state.thoughts
     .filter((thought) => thought.id !== selected.id)
-    .filter((thought) => getMentionTitles(thought.note).some((title) => title.toLowerCase() === needle))
+    .filter((thought) => indexed(thought).mentions.some((title) => title.toLowerCase() === needle))
     .sort((a, b) => a.title.localeCompare(b.title));
 }
 
@@ -3666,13 +3511,9 @@ function getMentionSuggestions(selected) {
   ).sort((a, b) => a.title.localeCompare(b.title));
 }
 
-function getMentionTitles(text) {
-  return [...String(text || "").matchAll(/\[\[([^\]]{1,80})\]\]/g)]
-    .map((match) => match[1].trim())
-    .filter(Boolean);
-}
-
+function getMentionTitles(text: string) { return wikiTitles(text); }
 function pushHistory() {
+  lastNoteEdit = 0;
   const snapshot = JSON.stringify(state);
   if (undoStack[undoStack.length - 1] === snapshot) return;
   undoStack.push(snapshot);
@@ -3682,6 +3523,7 @@ function pushHistory() {
 }
 
 function undo() {
+  lastNoteEdit = 0;
   if (!undoStack.length) return;
   redoStack.push(JSON.stringify(state));
   state = sanitizeState(JSON.parse(undoStack.pop()));
@@ -3691,6 +3533,7 @@ function undo() {
 }
 
 function redo() {
+  lastNoteEdit = 0;
   if (!redoStack.length) return;
   undoStack.push(JSON.stringify(state));
   state = sanitizeState(JSON.parse(redoStack.pop()));
@@ -3721,8 +3564,12 @@ function fitToGraph() {
 }
 
 function getFitView(positions = getVisualPositions()) {
-  const graphThoughts = getGraphThoughts();
-  return calculateFitView(graphThoughts, positions, getNodeBox, graphRect);
+  const visible = getCalmDepthStyles(getGraphFocusId());
+  const graphThoughts = getGraphThoughts().filter(t => !visible.size || visible.has(t.id));
+  return calculateFitView(graphThoughts, positions, getNodeBox, {
+    width: graphRect.width,
+    height: Math.max(1, graphRect.height - 130),
+  }, { padding: isMobileLayout() ? 16 : 42, minScale: 0.35, maxScale: 1.18 });
 }
 
 function resetView() {
@@ -3774,9 +3621,50 @@ function closeSnapshotPanel() {
   renderSnapshotPanel();
 }
 
+function checkpoint() {
+  syncActiveProject();
+  recovery.save(appData);
+}
+
+function renderRecovery() {
+  const root = els.recoveryList;
+  const download = document.createElement("button");
+  download.textContent = "Download current JSON backup";
+  download.onclick = exportMap;
+  root.replaceChildren(download);
+  if (recovery.warning || !recovery.copies.length) {
+    root.append(recovery.warning || "A recovery copy appears after your first edit.");
+  }
+  for (const {time,data} of recovery.copies) {
+    const row = document.createElement("div");
+    const label = document.createElement("span");
+    label.textContent = new Date(time).toLocaleString() + " · " + data.projects.length + (data.projects.length === 1 ? " project" : " projects");
+    const download = document.createElement("button");
+    download.textContent = "JSON";
+    download.title = "Download this backup";
+    download.onclick = () => downloadFile("thoughts-"+time+".json",JSON.stringify(data,null,2),"application/json");
+    const restore = document.createElement("button");
+    restore.textContent = "Restore";
+    restore.onclick = () => {
+      if (!window.confirm("Restore all projects from "+new Date(time).toLocaleString()+"? Current projects will move to recovery.")) return;
+      checkpoint();
+      appData = sanitizeAppData(data);
+      state = clone(getActiveProject().state);
+      resetProjectSessionState();
+      closeSnapshotPanel();
+      render();
+      requestAnimationFrame(fitToGraph);
+      persistState();
+    };
+    row.append(label,download,restore);
+    root.append(row);
+  }
+}
+
 function renderSnapshotPanel() {
   els.snapshotPanel.hidden = !snapshotPanelOpen;
   if (!snapshotPanelOpen) return;
+  renderRecovery();
   const snapshots = getSnapshots();
   if (!els.snapshotNameInput.value) {
     els.snapshotNameInput.value = defaultSnapshotName();
@@ -3834,9 +3722,9 @@ function createSnapshotRow(snapshot: ProjectSnapshot): HTMLElement {
 function restoreSnapshot(snapshotId: string) {
   const snapshot = getSnapshots().find((item) => item.id === snapshotId);
   if (!snapshot) return;
-  const approved = window.confirm(`Restore snapshot "${snapshot.name}"? Your current map will be kept in undo history.`);
+  const approved = window.confirm(`Restore snapshot "${snapshot.name}"? Your current map will be kept in recovery.`);
   if (!approved) return;
-  pushHistory();
+  checkpoint();
   state = sanitizeState(snapshot.state);
   syncActiveProject();
   resetProjectSessionState();
@@ -3924,6 +3812,7 @@ function renderPanelState() {
   els.presentationButton.setAttribute("aria-pressed", String(presentationMode));
   setToolbarIcon(els.fitButton, "fit", els.fitButton.title || "Fit map");
   setToolbarIcon(els.settingsButton, "settings", "Open settings");
+  els.settingsButton.querySelector(".toolbar-label").textContent = "Settings";
   setToolbarIcon(els.moreButton, "more", "More map tools");
   renderMobileCapture();
   renderStageView();
@@ -4025,10 +3914,7 @@ function onPointerDown(event: PointerEvent) {
   const node = getClosestElement(event.target, ".node");
 
   if (node?.dataset.id) {
-    // Thoughts are arranged automatically by the focus layout, so they can't be
-    // dragged out of place. Pressing one (click or drag) just selects it; the smooth
-    // recenter happens on release, the same transition as clicking it in the list.
-    pointerMode = { type: "node", id: node.dataset.id };
+    pointerMode = { type: "node", id: node.dataset.id, startX:event.clientX, startY:event.clientY };
     pointerStart = null;
     return;
   }
@@ -4043,7 +3929,22 @@ function onPointerDown(event: PointerEvent) {
   };
 }
 
+function dropTarget(event: PointerEvent) {
+  return document.elementsFromPoint(event.clientX,event.clientY)
+    .map(el => el.closest<SVGGElement>(".node")).find(Boolean);
+}
+
 function onPointerMove(event: PointerEvent) {
+  if (pointerMode?.type === "node") {
+    const {id,startX,startY} = pointerMode;
+    if (Math.hypot(event.clientX-startX,event.clientY-startY) < 8) return;
+    createHandlePreview = {from:getVisualPositions().get(id) || getThought(id),
+      to:clientPointToGraph(event.clientX,event.clientY), ready:true};
+    renderGraph();
+    const target = dropTarget(event);
+    if (target && target.dataset.id !== id) target.classList.add("drop-target");
+    return;
+  }
   if (pointerMode?.type === "create-handle") {
     const dragDistance = Math.hypot(event.clientX - pointerMode.startX, event.clientY - pointerMode.startY);
     createHandlePreview = {
@@ -4063,8 +3964,14 @@ function onPointerMove(event: PointerEvent) {
 }
 
 function onPointerUp(event: PointerEvent) {
-  if (pointerMode?.type === "node") {
-    selectThought(pointerMode.id);
+  if (event.type === "pointercancel") {
+    clearCreateHandlePreview();
+  } else if (pointerMode?.type === "node") {
+    const id = pointerMode.id;
+    const to = dropTarget(event)?.dataset.id;
+    if (!createHandlePreview) selectThought(id);
+    else if (to && to !== id && !hasLinkBetween(id,to)) addLink(id,to,"related");
+    clearCreateHandlePreview();
   } else if (pointerMode?.type === "create-handle") {
     contextAnchorId = pointerMode.id;
     const dragDistance = Math.hypot(event.clientX - pointerMode.startX, event.clientY - pointerMode.startY);
@@ -4072,7 +3979,11 @@ function onPointerUp(event: PointerEvent) {
     const isReadyDrag = dragDistance >= NODE_CREATE_DRAG_THRESHOLD;
     const createPosition = isReadyDrag ? clientPointToGraph(event.clientX, event.clientY) : null;
     clearCreateHandlePreview();
-    if (isClick || isReadyDrag) {
+    const target = dropTarget(event)?.dataset.id;
+    if (isReadyDrag && target && target !== pointerMode.id) {
+      addLink(pointerMode.id,target,pointerMode.relation);
+      contextAnchorId = null;
+    } else if (isClick || isReadyDrag) {
       const x = isReadyDrag ? event.clientX : pointerMode.startX;
       const y = isReadyDrag ? event.clientY : pointerMode.startY;
       openNodeContextMenu(x, y, pointerMode.relation, createPosition);
@@ -4374,7 +4285,7 @@ function onDocumentPointerDown(event) {
   if (!els.contextMenu.hidden && !els.contextMenu.contains(event.target)) {
     closeContextMenu();
   }
-  if (moreMenuOpen && !els.moreMenu.contains(event.target) && event.target !== els.moreButton) {
+  if (moreMenuOpen && !els.moreMenu.contains(event.target) && !els.moreButton.contains(event.target)) {
     closeMoreMenu();
   }
   if (
@@ -4389,11 +4300,20 @@ function onDocumentPointerDown(event) {
 
 function onWheel(event) {
   event.preventDefault();
-  const previous = state.view.scale;
-  const next = clamp(previous * (event.deltaY > 0 ? 0.9 : 1.1), 0.35, 2.1);
+
   const rect = els.graph.getBoundingClientRect();
   const sx = event.clientX - rect.left - graphRect.width / 2;
   const sy = event.clientY - rect.top - graphRect.height / 2;
+  zoomMap(event.deltaY > 0 ? 0.9 : 1.1, sx, sy);
+}
+
+function zoomMap(factor: number, sx: number, sy: number) {
+  if (focusAnimation) {
+    stopFocusAnimation();
+    focusPositions = computeFocusPositions();
+  }
+  const previous = state.view.scale;
+  const next = clamp(previous * factor, 0.35, 2.1);
   const worldX = (sx - state.view.x) / previous;
   const worldY = (sy - state.view.y) / previous;
   state.view.scale = next;
@@ -4439,11 +4359,20 @@ function exportMarkdown() {
 
 async function exportMarkdownFolder() {
   const project = getActiveProject();
-  const files = projectToMarkdownFiles(project.name, state);
   const directoryPicker = (window as unknown as { showDirectoryPicker?: (options?: unknown) => Promise<FileSystemDirectoryHandle> }).showDirectoryPicker;
   if (directoryPicker) {
     try {
+      const files = projectToMarkdownFiles(project.name, state);
       const directory = await directoryPicker({ mode: "readwrite" });
+      for (const file of files) {
+        try {
+          await directory.getFileHandle(file.name);
+          window.alert("This folder already contains " + file.name + ". Choose an empty folder to avoid overwriting notes.");
+          return;
+        } catch (error) {
+          if ((error as DOMException).name !== "NotFoundError") throw error;
+        }
+      }
       await Promise.all(files.map((file) => writeFileToDirectory(directory, file)));
       setStatus("Markdown folder exported");
       return;
@@ -4454,6 +4383,11 @@ async function exportMarkdownFolder() {
       }
     }
   }
+  exportBundle();
+}
+
+function exportBundle() {
+  const project = getActiveProject();
   downloadFile(`${slugifyFilename(project.name, "thoughts-map")}-markdown.md`, projectToMarkdownBundle(project.name, state), "text/markdown");
   setStatus("Markdown bundle exported");
 }
@@ -4534,8 +4468,8 @@ function serializeGraphSvg(): string {
   clone.setAttribute("height", String(Math.round(graphRect.height)));
   clone.setAttribute("viewBox", `0 0 ${Math.round(graphRect.width)} ${Math.round(graphRect.height)}`);
   const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
-  style.textContent = `${serializeCssVariables()}\n${collectStylesheetText()}`;
-  clone.querySelector("defs")?.prepend(style);
+  style.textContent = `${collectStylesheetText()}\n${serializeCssVariables()}`;
+  clone.prepend(style);
   return new XMLSerializer().serializeToString(clone);
 }
 
@@ -4577,20 +4511,24 @@ function importMap(event) {
     try {
       const parsed = JSON.parse(String(reader.result));
       if (parsed && Array.isArray(parsed.projects)) {
+        if (!parsed.projects.length || parsed.projects.some(p => !Array.isArray(p?.state?.thoughts))) throw new Error("Invalid projects");
         const approved = window.confirm("Importing this JSON backup will replace all Thoughts Mapper projects on this browser.");
         if (!approved) {
           setStatus("Import cancelled");
           return;
         }
+        checkpoint();
         appData = sanitizeAppData(parsed);
         state = clone(getActiveProject().state);
       } else {
+        if (!Array.isArray(parsed?.thoughts)) throw new Error("Invalid map");
         const approved = window.confirm("Importing this JSON map will replace the current project, including thoughts, notes, links, tags, positions, and settings.");
         if (!approved) {
           setStatus("Import cancelled");
           return;
         }
         pushHistory();
+        checkpoint();
         state = sanitizeState(parsed);
         syncActiveProject();
       }
@@ -4611,18 +4549,23 @@ function importMap(event) {
 
 async function importMarkdown(event: Event) {
   const input = event.target as HTMLInputElement;
-  const files = Array.from(input.files || []);
-  if (!files.length) return;
+  const files = Array.from(input.files || []).filter(f => /\.(md|markdown)$/i.test(f.name));
+  if (!files.length) {
+    setStatus("No Markdown files found");
+    input.value = "";
+    return;
+  }
   try {
     const textFiles = await readTextFiles(files);
-    const approved = window.confirm("Importing Markdown will replace the current project with thoughts from the selected files.");
-    if (!approved) {
-      setStatus("Import cancelled");
-      return;
-    }
-    pushHistory();
-    state = sanitizeState(markdownFilesToState(textFiles, state));
+    const imported = markdownFilesToState(textFiles, state);
+    if (!imported.thoughts.length) throw new Error("No notes");
+    const name = files[0].webkitRelativePath.split("/")[0] || files[0].name.replace(/\.(md|markdown)$/i,"");
+    const project = createProject(name, imported);
     syncActiveProject();
+    appData.projects.push(project);
+    appData.activeProjectId = project.id;
+    state = clone(project.state);
+    shelf = "all";
     resetProjectSessionState();
     render();
     requestAnimationFrame(fitToGraph);
@@ -4650,6 +4593,7 @@ async function importOpml(event: Event) {
       return;
     }
     pushHistory();
+    checkpoint();
     state = sanitizeState(opmlDocumentToState(document, state));
     syncActiveProject();
     resetProjectSessionState();
@@ -4677,6 +4621,7 @@ async function importJsonCanvas(event: Event) {
       return;
     }
     pushHistory();
+    checkpoint();
     state = sanitizeState(jsonCanvasToState(parsed, state));
     syncActiveProject();
     resetProjectSessionState();
@@ -4735,19 +4680,4 @@ function svg(tag: string, attrs: SvgAttrs = {}, text?: string): SVGElement {
 
 function trimLabel(label, length) {
   return label.length > length ? `${label.slice(0, length - 1)}...` : label;
-}
-
-function showNotePreview(text) {
-  els.notePreview.innerHTML = text && text.trim()
-    ? renderMarkdown(text, getThoughtByTitle)
-    : '<p class="note-empty">Nothing yet — click to write. Markdown supported.</p>';
-  els.notePreview.hidden = false;
-  els.noteInput.hidden = true;
-}
-
-function startNoteEditing() {
-  if (!getSelectedThought()) return;
-  els.notePreview.hidden = true;
-  els.noteInput.hidden = false;
-  els.noteInput.focus();
 }

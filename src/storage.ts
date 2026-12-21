@@ -16,10 +16,10 @@ export function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
-export function loadIndexedState(db: IDBDatabase): Promise<unknown> {
+export function loadIndexedState(db: IDBDatabase, key = DOC_KEY): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readonly");
-    const request = tx.objectStore(STORE_NAME).get(DOC_KEY);
+    const request = tx.objectStore(STORE_NAME).get(key);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
@@ -38,10 +38,10 @@ export function persistLocalState(value: unknown): void {
   localStorage.setItem(DB_NAME, JSON.stringify(value));
 }
 
-export function persistIndexedState(db: IDBDatabase, value: unknown): Promise<void> {
+export function persistIndexedState(db: IDBDatabase, value: unknown, key = DOC_KEY): Promise<void> {
   return new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_NAME, "readwrite");
-    tx.objectStore(STORE_NAME).put(value, DOC_KEY);
+    tx.objectStore(STORE_NAME).put(value, key);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });

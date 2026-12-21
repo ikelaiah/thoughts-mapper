@@ -10,7 +10,7 @@
     <div id="appShell" class="app-shell">
       <aside class="left-panel" aria-label="Library">
         <header class="brand">
-          <div class="brand-mark" aria-hidden="true">TM</div>
+          <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M9 24 18 9l9 15H9" fill="none" stroke="currentColor" stroke-width="2.4"/><g fill="currentColor"><circle cx="9" cy="24" r="4.4"/><circle cx="27" cy="24" r="4.4"/><circle cx="18" cy="9" r="4.4"/></g></svg></div>
           <div>
             <h1>Thoughts Mapper</h1>
             <p id="saveState">Ready</p>
@@ -20,80 +20,96 @@
 
         <div class="project-controls collapsed" id="projectControls" aria-label="Projects">
           <label class="field compact-field">
-            <span>Project</span>
-            <select id="projectSelect"></select>
+            <svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7V5h7l2 2h9v12H3z"/></svg>
+            <select id="projectSelect" aria-label="Project"></select>
           </label>
-          <label class="field compact-field">
-            <span>Project name</span>
-            <input id="projectNameInput" type="text" maxlength="80" />
-          </label>
-          <button id="newProjectToggleButton" type="button">New project</button>
-          <div id="newProjectPanel" class="new-project-panel" hidden>
-            <label class="field compact-field">
-              <span>Template</span>
-              <select id="templateSelect">
-                <option value="">Choose template</option>
-              </select>
-            </label>
-            <input id="newProjectNameInput" type="text" maxlength="80" placeholder="New project name" autocomplete="off" />
-            <button id="createTemplateButton" type="button">Create project</button>
-          </div>
+          <details class="manage-project">
+            <summary title="Manage projects" aria-label="Manage projects"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16M9 4v4M15 10v4M9 16v4"/></svg></summary>
+            <div class="project-popover">
+              <label class="field compact-field">
+                <span>Project name</span>
+                <input id="projectNameInput" type="text" maxlength="80" />
+              </label>
+              <button id="newProjectToggleButton" type="button">New project</button>
+              <div id="newProjectPanel" class="new-project-panel" hidden>
+                <label class="field compact-field">
+                  <span>Template</span>
+                  <select id="templateSelect">
+                    <option value="">Choose template</option>
+                  </select>
+                </label>
+                <input id="newProjectNameInput" type="text" maxlength="80" placeholder="New project name" autocomplete="off" />
+                <button id="createTemplateButton" type="button">Create project</button>
+              </div>
+            </div>
+          </details>
         </div>
 
         <label class="search-box">
-          <span aria-hidden="true"></span>
-          <input id="searchInput" type="search" placeholder="Search titles, notes, tags" autocomplete="off" />
+          <svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5"/></svg>
+          <input id="searchInput" type="search" placeholder="Search all projects…" autocomplete="off" />
         </label>
 
-        <form id="quickCaptureForm" class="quick-add">
+        <button id="captureToggle" aria-expanded="false" aria-controls="quickCaptureForm"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New thought <kbd>Ctrl K</kbd></button>
+        <form hidden id="quickCaptureForm" class="quick-add">
           <input id="quickCaptureInput" type="text" maxlength="80" placeholder="Capture a thought..." autocomplete="off" />
           <button type="submit" title="Capture to inbox" aria-label="Capture to inbox">Add</button>
         </form>
-        <div class="shortcut-hint">Ctrl+K to capture</div>
 
         <div class="filter-row">
-          <select id="tagFilterInput" aria-label="Filter by tag">
-            <option value="">All tags</option>
-          </select>
-          <button id="inboxFilterButton" type="button" title="Show unlinked inbox thoughts">Inbox <span id="inboxCount">0</span></button>
-          <button id="reviewButton" type="button" title="Review thinking queues">Review</button>
+          <button id="inboxFilterButton" type="button" title="Show unlinked inbox thoughts"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 14l3-9h12l3 9v5H3zM3 14h5l2 2h4l2-2h5"/></svg>Inbox <span id="inboxCount">0</span></button>
+          <button id="reviewButton" type="button" title="Review thinking queues"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6M9 11l3 3 9-10"/></svg>Review</button>
         </div>
 
         <div class="section-heading">
           <span>Library</span>
           <span id="thoughtCount">0</span>
+          <select id="tagFilterInput" aria-label="Filter by tag">
+            <option value="">All tags</option>
+          </select>
+        </div>
+        <div id="libraryTabs" role="group" aria-label="Show notes">
+          <button data-shelf="all">All</button><button data-shelf="favorites">Favorites</button><button data-shelf="recent">Recent</button>
         </div>
         <nav id="thoughtList" class="thought-list" aria-label="Thought list"></nav>
 
-        <details class="sidebar-actions data-actions">
-          <summary title="Backup, import, and export">Data</summary>
-          <div class="data-action-menu">
-            <button id="snapshotButton" type="button" title="Create, restore, or delete named snapshots">Snapshots</button>
-            <button id="exportButton" type="button" title="Export a full JSON backup">Backup JSON</button>
-            <button id="markdownExportButton" type="button" title="Export notes as a Markdown document">Export notes</button>
-            <button id="markdownFolderExportButton" type="button" title="Export one Markdown file per thought">Markdown folder</button>
-            <button id="opmlExportButton" type="button" title="Export the hierarchy as OPML">Export OPML</button>
-            <button id="jsonCanvasExportButton" type="button" title="Export to Obsidian JSON Canvas">JSON Canvas</button>
-            <button id="svgExportButton" type="button" title="Export the visible map as SVG">Export SVG</button>
-            <button id="pngExportButton" type="button" title="Export the visible map as PNG">Export PNG</button>
-            <label class="file-button">
-              Import JSON
-              <input id="importInput" type="file" accept=".json,application/json" />
-            </label>
-            <label class="file-button">
-              Import Markdown
-              <input id="markdownImportInput" type="file" accept=".md,.markdown,text/markdown" multiple webkitdirectory />
-            </label>
-            <label class="file-button">
-              Import OPML
-              <input id="opmlImportInput" type="file" accept=".opml,.xml,text/xml,application/xml" />
-            </label>
-            <label class="file-button">
-              Import Canvas
-              <input id="jsonCanvasImportInput" type="file" accept=".canvas,.json,application/json" />
-            </label>
-          </div>
-        </details>
+        <footer class="library-footer">
+          <button id="settingsButton" class="toolbar-icon-button" type="button" title="Open settings" aria-label="Open settings">Settings</button>
+          <details class="sidebar-actions data-actions">
+            <summary title="Backup, import, and export"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6a8 3 0 1 0 16 0 8 3 0 1 0-16 0v12a8 3 0 0 0 16 0V6M4 12a8 3 0 0 0 16 0"/></svg>Data</summary>
+            <div class="data-action-menu">
+              <button id="snapshotButton" type="button" title="Create, restore, or delete named snapshots">Backups &amp; recovery</button>
+              <button id="exportButton" type="button" title="Export a full JSON backup">Backup JSON</button>
+              <button id="markdownExportButton" type="button" title="Export notes as a Markdown document">Export notes</button>
+              <button id="bundleButton" type="button" title="All notes in a single reimportable Markdown file">Markdown bundle</button>
+              <button id="markdownFolderExportButton" type="button" title="Export one Markdown file per thought">Markdown folder</button>
+              <button id="opmlExportButton" type="button" title="Export the hierarchy as OPML">Export OPML</button>
+              <button id="jsonCanvasExportButton" type="button" title="Export to Obsidian JSON Canvas">JSON Canvas</button>
+              <button id="svgExportButton" type="button" title="Export the visible map as SVG">Export SVG</button>
+              <button id="pngExportButton" type="button" title="Export the visible map as PNG">Export PNG</button>
+              <label class="file-button">
+                Import JSON
+                <input id="importInput" type="file" accept=".json,application/json" />
+              </label>
+              <label class="file-button">
+                Import Markdown files
+                <input id="markdownFilesInput" type="file" multiple accept=".md,.markdown,text/markdown" />
+              </label>
+              <label class="file-button">
+                Import Markdown folder
+                <input id="markdownImportInput" type="file" accept=".md,.markdown,text/markdown" multiple webkitdirectory />
+              </label>
+              <label class="file-button">
+                Import OPML
+                <input id="opmlImportInput" type="file" accept=".opml,.xml,text/xml,application/xml" />
+              </label>
+              <label class="file-button">
+                Import Canvas
+                <input id="jsonCanvasImportInput" type="file" accept=".canvas,.json,application/json" />
+              </label>
+            </div>
+          </details>
+        </footer>
       </aside>
 
       <div id="leftResizeHandle" class="panel-resize-handle left-resize" role="separator" aria-label="Resize library panel" aria-orientation="vertical" tabindex="0"></div>
@@ -111,14 +127,11 @@
           <button id="sidebarToggleButton" class="toolbar-icon-button" type="button" title="Hide thoughts sidebar" aria-label="Hide thoughts sidebar">Menu</button>
           <button id="detailsToggleButton" class="toolbar-icon-button" type="button" title="Hide thought details" aria-label="Hide thought details">Details</button>
           <div class="stage-view-switch" role="tablist" aria-label="Stage view">
-            <button id="mapViewButton" class="active" type="button" role="tab" aria-selected="true">Map</button>
-            <button id="outlineViewButton" type="button" role="tab" aria-selected="false">Outline</button>
-            <button id="walkViewButton" type="button" role="tab" aria-selected="false">Walk</button>
+            <button id="mapViewButton" class="active" type="button" role="tab" aria-selected="true"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 14h6v6h-6zM7 10v7h7"/></svg>Map</button>
+            <button id="outlineViewButton" type="button" role="tab" aria-selected="false"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/></svg>Outline</button>
+            <button id="walkViewButton" type="button" role="tab" aria-selected="false"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 16a3 3 0 1 0 .01 0M18 2a3 3 0 1 0 .01 0M9 19h7a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7"/></svg>Walk</button>
           </div>
           <button id="presentationButton" class="toolbar-icon-button" type="button" title="Start presentation mode" aria-label="Start presentation mode" aria-pressed="false">Present</button>
-          <button id="fitButton" class="toolbar-icon-button" type="button" title="Fit map" aria-label="Fit map">Fit</button>
-          <output id="zoomFactor" class="zoom-factor" aria-label="Zoom 100%" title="Zoom 100%">100%</output>
-          <button id="settingsButton" class="toolbar-icon-button" type="button" title="Open settings" aria-label="Open settings">Settings</button>
           <button id="moreButton" class="toolbar-icon-button" type="button" title="More map tools" aria-label="More map tools">...</button>
           <div id="moreMenu" class="more-menu" hidden>
             <button id="undoButton" type="button" title="Undo" aria-label="Undo">Undo</button>
@@ -128,12 +141,14 @@
             <button id="settingsMenuButton" class="mobile-menu-only" type="button" title="Open settings" aria-label="Open settings">Settings</button>
           </div>
         </div>
+        <div class="zoom-tools" role="group" aria-label="Map zoom">
+          <button id="depthToggle" aria-label="Show extended connections" title="Show extended connections" aria-pressed="false"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg></button>
+          <button id="zoomOut" aria-label="Zoom out"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+          <output id="zoomFactor" class="zoom-factor" aria-label="Zoom 100%" title="Zoom 100%">100%</output>
+          <button id="zoomIn" aria-label="Zoom in"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+          <button id="fitButton" class="toolbar-icon-button" type="button" title="Fit map" aria-label="Fit map">Fit</button>
+        </div>
         <svg id="graph" role="img" aria-label="Visual thought graph">
-          <defs>
-            <filter id="nodeShadow" x="-30%" y="-30%" width="160%" height="160%">
-              <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#20344f" flood-opacity="0.16" />
-            </filter>
-          </defs>
           <rect id="graphBackground" width="100%" height="100%" />
           <g id="viewport">
             <g id="linksLayer"></g>
@@ -189,19 +204,23 @@
         </section>
 
         <section id="detailsPanel" class="details-panel" hidden>
-          <div class="thought-header">
-            <input id="titleInput" class="thought-title-input" type="text" maxlength="80" />
-            <button id="deleteButton" class="danger-button" type="button">Delete</button>
-          </div>
-
           <div class="details-tabs" role="tablist" aria-label="Thought sections">
-            <button id="detailsTabDetails" class="details-tab active" type="button" role="tab" aria-selected="true" aria-controls="detailsTabPanelDetails">Details</button>
-            <button id="detailsTabNotes" class="details-tab" type="button" role="tab" aria-selected="false" aria-controls="detailsTabPanelNotes">Notes</button>
+            <button id="detailsTabNotes" class="details-tab active" type="button" role="tab" aria-selected="true" aria-controls="detailsTabPanelNotes">Notes</button>
+            <button id="detailsTabDetails" class="details-tab" type="button" role="tab" aria-selected="false" aria-controls="detailsTabPanelDetails">Details</button>
             <button id="detailsTabLinks" class="details-tab" type="button" role="tab" aria-selected="false" aria-controls="detailsTabPanelLinks">Links</button>
             <button id="detailsTabSources" class="details-tab" type="button" role="tab" aria-selected="false" aria-controls="detailsTabPanelSources">Sources</button>
           </div>
 
-          <div id="detailsTabPanelDetails" class="details-tab-panel details-overview-panel" role="tabpanel" aria-labelledby="detailsTabDetails">
+          <div class="note-actions">
+            <button type="button" id="backButton" title="Back" aria-label="Back"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button><button type="button" id="forwardButton" title="Forward" aria-label="Forward"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button><button type="button" id="favoriteButton" title="Add to favorites" aria-label="Add to favorites"><svg class="ui-icon" viewBox="0 0 24 24"><path d="m12 3 3 6 6.5 1-4.8 4.7L18 21l-6-3-6 3 1.3-6.3L2.5 10 9 9Z"/></svg></button><span id="selectedType" class="type-pill"></span>
+            <button id="openNoteWorkspaceButton" type="button" title="Open full editor" aria-label="Open full editor"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6M14 4h6v6M4 14v6h6M20 14v6h-6"/></svg></button>
+            <button id="deleteButton" class="danger-button" type="button" title="Delete thought" aria-label="Delete thought"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg></button>
+          </div>
+          <div class="thought-header">
+            <input id="titleInput" aria-label="Thought title" class="thought-title-input" type="text" maxlength="80" />
+          </div>
+
+          <div id="detailsTabPanelDetails" class="details-tab-panel details-overview-panel" role="tabpanel" aria-labelledby="detailsTabDetails" hidden>
             <div class="thought-meta-row">
               <label class="field compact-field">
                 <span>Type</span>
@@ -215,7 +234,7 @@
                 <input id="tagInput" type="text" placeholder="research, project, later" />
               </label>
             </div>
-            <span id="selectedType" class="type-pill">Idea</span>
+
 
             <section id="inboxPlacementPanel" class="inbox-placement" hidden>
               <div>
@@ -240,21 +259,41 @@
             </section>
           </div>
 
-          <div id="detailsTabPanelNotes" class="details-tab-panel details-notes-panel" role="tabpanel" aria-labelledby="detailsTabNotes" hidden>
-            <div class="field field-notes">
-              <div class="note-field-header">
-                <span>Notes</span>
-                <button id="openNoteWorkspaceButton" type="button">Open note</button>
-              </div>
-              <div
-                id="notePreview"
-                class="note-preview"
-                role="button"
-                tabindex="0"
-                aria-label="Notes preview. Activate to edit. Markdown supported."
-              ></div>
-              <textarea id="noteInput" rows="12" hidden></textarea>
+          <div id="detailsTabPanelNotes" class="details-tab-panel details-notes-panel" role="tabpanel" aria-labelledby="detailsTabNotes">
+            <div id="noteSlot">
+              <section id="noteEditor" aria-label="Note editor">
+                <div class="writing-tools" role="group" aria-label="Format text">
+                  <button data-format="heading" aria-label="Heading" title="Heading">H₂</button>
+                  <button data-format="bold" aria-label="Bold" title="Bold (Ctrl+B)"><strong>B</strong></button>
+                  <button data-format="italic" aria-label="Italic" title="Italic (Ctrl+I)"><em>I</em></button>
+                  <button data-format="bullet" aria-label="Bullet list" title="Bullet list"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/></svg></button>
+                  <button data-format="task" aria-label="Checklist" title="Checklist"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M19 12v8H4V5h11M8 11l4 4L21 5"/></svg></button>
+                  <button data-format="mention" aria-label="Link a thought" title="Link a thought ([[)"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/></svg></button>
+                  <details>
+                    <summary title="More formatting" aria-label="More formatting">•••</summary>
+                    <div class="writing-menu">
+                      <button data-format="numbered">Numbered list</button>
+                      <button data-format="quote">Quote</button>
+                      <button data-format="strike">Strikethrough</button>
+                      <button data-format="link">Web link</button>
+                      <button data-format="image">Image</button>
+                      <button data-format="table">Table</button>
+                      <button data-format="code">Inline code</button>
+                      <button data-format="fence">Code block</button>
+                      <button data-action="undo">Undo</button>
+                      <button data-action="redo">Redo</button>
+                    </div>
+                  </details>
+                  <button data-source aria-label="Markdown source" aria-pressed="false" title="Show Markdown source"><svg class="ui-icon" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg></button>
+                </div>
+                <div class="writing-area"></div>
+                <footer class="writing-status"><output></output><span id="noteSaveState" aria-live="polite"></span></footer>
+              </section>
             </div>
+            <div class="connections-heading">Connections <span id="shortcutCount"></span>
+              <button id="addConnection" title="Manage connections" aria-label="Manage connections"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+            </div>
+            <div id="noteConnections"></div><div id="referencesList"></div>
           </div>
 
           <div id="detailsTabPanelLinks" class="details-tab-panel details-links-panel" role="tabpanel" aria-labelledby="detailsTabLinks" hidden>
@@ -340,25 +379,12 @@
       <div class="note-workspace-panel">
         <header class="note-workspace-header">
           <div>
-            <span>Note workspace</span>
+            <span>Focus mode</span>
             <h2 id="noteWorkspaceTitle">Untitled</h2>
           </div>
           <button id="closeNoteWorkspaceButton" type="button" aria-label="Close note workspace">Close</button>
         </header>
-        <div class="note-workspace-body">
-          <section class="field note-workspace-editor">
-            <span>Write</span>
-            <div
-              id="noteWorkspaceInput"
-              class="note-live-editor"
-              contenteditable="true"
-              role="textbox"
-              aria-multiline="true"
-              spellcheck="true"
-              tabindex="0"
-            ></div>
-          </section>
-        </div>
+        <div id="noteWorkspaceInput" class="note-workspace-body"></div>
       </div>
     </section>
 
@@ -427,7 +453,7 @@
       <div class="snapshot-card">
         <header>
           <div>
-            <h2>Snapshots</h2>
+            <h2>Backups &amp; recovery</h2>
             <p>Named restore points for this project.</p>
           </div>
           <button id="snapshotCloseButton" type="button" aria-label="Close snapshots">Close</button>
@@ -437,6 +463,7 @@
           <button id="createSnapshotButton" type="button">Create snapshot</button>
         </div>
         <div id="snapshotList" class="snapshot-list"></div>
+        <section><h3>Automatic backups</h3><p>All projects on this device. Download a copy for safekeeping.</p><div id="recoveryList"></div></section>
       </div>
     </section>
 
@@ -519,8 +546,8 @@
           <label class="field">
             <span>Colour scheme</span>
             <select id="colourSchemeInput" aria-label="Colour scheme">
-              <option value="light-mint">Light</option>
-              <option value="dark-calm">Dark</option>
+              <option value="light-mint">Iris light</option>
+              <option value="dark-calm">Midnight dark</option>
               <option value="light-eink">E-ink</option>
               <option value="high-contrast">High contrast</option>
               <option value="presentation">Presentation</option>

@@ -198,6 +198,7 @@ export function sanitizeState(nextState: unknown): ProjectState {
       id: stringOrEmpty(thought.id) || makeId("t"),
       title: String(thought.title || "Untitled").slice(0, 80),
       kind: kinds.some((item) => item.id === kind) ? kind : defaultKindId,
+      ...(thought.favorite === true ? {favorite: true} : {}),
       note: String(thought.note || ""),
       tags: normalizeTags(thought.tags),
       attachments: sanitizeAttachments(thought.attachments),

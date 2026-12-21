@@ -139,13 +139,13 @@ export function createGraphQueries(getState: () => ProjectState) {
     return !getState().links.some((link) => link.from === id || link.to === id);
   };
 
-  const getGraphThoughts = (): Thought[] => {
-    return getState().thoughts.filter((thought) => !isInboxThought(thought.id));
-  };
-
-  const getInboxThoughts = (): Thought[] => {
-    return getState().thoughts.filter((thought) => isInboxThought(thought.id));
-  };
+  function byConnection(connected: boolean) {
+    const {thoughts, links} = getState();
+    const placed = new Set(links.flatMap(link => [link.from,link.to]));
+    return thoughts.filter(t => placed.has(t.id) === connected);
+  }
+  const getGraphThoughts = () => byConnection(true);
+  const getInboxThoughts = () => byConnection(false);
 
   const getThoughtByTitle = (title: unknown): Thought | null => {
     const normalized = String(title || "").trim().toLowerCase();

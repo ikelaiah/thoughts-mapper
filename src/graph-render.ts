@@ -1,5 +1,5 @@
 import { NODE_CREATE_HANDLE_GAP } from "./constants";
-import { getCurvePath, getTrimmedLinkEndpoints } from "./graph-layout";
+import { getCurvePath, getTrimmedLinkEndpoints, routeCurve } from "./graph-layout";
 import type { AppElements, CreateHandlePreview, GraphDepthStyle, GraphEffects, Link, NodeBox, PositionMap, ProjectState, SvgAttrs, Thought } from "./types";
 
 type RenderItem = {
@@ -77,9 +77,26 @@ export type GraphRenderContext = {
   isCalmMode: () => boolean;
   isMobileLayout: () => boolean;
   isInboxThought: (id: string) => boolean;
-  trimLabel: (label: string, length: number) => string;
   svg: (tag: string, attrs?: SvgAttrs, text?: string) => SVGElement;
 };
+
+// Measure in local SVG units so zooming never changes the text of a card.
+let textContext: CanvasRenderingContext2D;
+function fitLabel(value: string, width: number, size: number, weight: number) {
+  textContext ??= document.createElement("canvas").getContext("2d");
+  textContext.font = `${weight} ${size}px Inter, "Segoe UI", Arial, sans-serif`;
+  const measure = (text: string) => textContext.measureText(text).width;
+  if (measure(value) <= width) return value;
+  const chars = Array.from(value);
+  let low = 0;
+  let high = chars.length;
+  while (high - low > 1) {
+    const mid = Math.floor((low + high) / 2);
+    if (measure(chars.slice(0, mid).join("") + "…") <= width) low = mid;
+    else high = mid;
+  }
+  return chars.slice(0, low).join("") + "…";
+}
 
 export function renderGraphView(ctx: GraphRenderContext): void {
   const {
@@ -106,7 +123,6 @@ export function renderGraphView(ctx: GraphRenderContext): void {
     isCalmMode,
     isMobileLayout,
     isInboxThought,
-    trimLabel,
     svg,
   } = ctx;
 
@@ -179,6 +195,9 @@ export function renderGraphView(ctx: GraphRenderContext): void {
       const fromNodeBox = getStyledNodeBox(link.from);
       const toNodeBox = getStyledNodeBox(link.to);
       const endpoints = getTrimmedLinkEndpoints(fromPos, toPos, fromNodeBox, toNodeBox, state.settings);
+      const path = state.settings.connectionType === "curve"
+        ? routeCurve(fromPos, toPos, fromNodeBox, toNodeBox, link.type === "related", state.settings)
+        : null;
       const thickness = state.settings.lineThickness + (isActiveLink || isPreviewLink || isSelectedLink ? 0.8 : 0);
       const linkDepthStyle = getLinkDepthStyle(link.from, link.to);
       const linkPresentation = getLinkGroupPresentation({
@@ -214,7 +233,7 @@ export function renderGraphView(ctx: GraphRenderContext): void {
         state.settings.connectionType === "curve"
           ? svg("path", {
               ...linkAttrs,
-              d: getCurvePath(endpoints.from, endpoints.to),
+              d: path,
             })
           : svg("line", {
               ...linkAttrs,
@@ -227,7 +246,7 @@ export function renderGraphView(ctx: GraphRenderContext): void {
         state.settings.connectionType === "curve"
           ? svg("path", {
               ...hitAttrs,
-              d: getCurvePath(endpoints.from, endpoints.to),
+              d: path,
             })
           : svg("line", {
               ...hitAttrs,
@@ -321,16 +340,9 @@ export function renderGraphView(ctx: GraphRenderContext): void {
       const nodeHitWidth = box.hitBaseWidth;
       const nodeHitHeight = box.hitBaseHeight;
       const showKindLabel = isActive || isConnected || isPreview || isPreviewRelated || state.view.scale >= 1.2;
-      const titleY = isMobileLayout() && showKindLabel ? -6 : showKindLabel ? -3 : 5;
-      const kindY = isMobileLayout() ? 15 : 17;
-      const nodeRadius = isActive ? 15 : 16;
-      const titleLimit = useNodeDepthEffects ? isActive ? 24 : isConnected || isPreview || isPreviewRelated ? 18 : 15 : 18;
-      const titleText = trimLabel(thought.title, titleLimit);
-      const kindText = isInboxThought(thought.id) ? "inbox" : getKindName(thought.kind);
-      const kindChipWidth = Math.max(42, Math.min(nodeWidth - 32, kindText.length * 6.4 + 18));
-      const ribbonWidth = isActive ? 7 : 5;
-      const ribbonHeight = Math.max(nodeHeight - (isActive ? 22 : 20), 26);
-      const ribbonX = -nodeWidth / 2 + 13;
+      const nodeRadius = 13;
+      const titleText = fitLabel(thought.title, nodeWidth - 16, isActive || isMobileLayout() ? 17 : 16, 600);
+      const kindText = isInboxThought(thought.id) ? "Inbox" : getKindName(thought.kind);
       const showCreateHandles = !isDeleting && !isSoftDisconnected && (isActive || isPreview);
       const nodeOpacity = isDeleting
         ? 1
@@ -350,20 +362,6 @@ export function renderGraphView(ctx: GraphRenderContext): void {
         opacity: nodeOpacity,
       });
       group.append(svg("title", {}, `${thought.title} · ${kindText}`));
-
-      if (isActive) {
-        group.append(
-          svg("rect", {
-            class: "node-focus-halo",
-            x: -nodeWidth / 2 - 12,
-            y: -nodeHeight / 2 - 12,
-            width: nodeWidth + 24,
-            height: nodeHeight + 24,
-            rx: nodeRadius + 10,
-            ry: nodeRadius + 10,
-          }),
-        );
-      }
 
       group.append(
         svg("rect", {
@@ -387,47 +385,16 @@ export function renderGraphView(ctx: GraphRenderContext): void {
           ry: nodeRadius,
         }),
       );
-      group.append(
-        svg("rect", {
-          class: "node-sheen",
-          x: -nodeWidth / 2 + 3,
-          y: -nodeHeight / 2 + 3,
-          width: nodeWidth - 6,
-          height: Math.max(22, nodeHeight * 0.46),
-          rx: Math.max(8, nodeRadius - 3),
-          ry: Math.max(8, nodeRadius - 3),
-        }),
-      );
-      group.append(
-        svg("rect", {
-          class: "node-ribbon",
-          x: ribbonX,
-          y: -ribbonHeight / 2,
-          width: ribbonWidth,
-          height: ribbonHeight,
-          rx: ribbonWidth / 2,
-          ry: ribbonWidth / 2,
-          fill: getKindColor(thought.kind),
-        }),
-      );
-      const textElements = [
-        svg("text", { class: "node-title", y: titleY }, titleText),
-      ];
       if (showKindLabel) {
-        textElements.push(
-          svg("rect", {
-            class: "node-kind-chip",
-            x: -kindChipWidth / 2,
-            y: kindY - 9,
-            width: kindChipWidth,
-            height: 18,
-            rx: 9,
-            ry: 9,
-          }),
-          svg("text", { class: "node-kind", y: kindY }, kindText),
+        const label = fitLabel(kindText, nodeWidth - 36, isMobileLayout() ? 14 : 13, 500);
+        const kind = svg("text", { class: "node-kind", y: -12 });
+        kind.append(
+          svg("tspan", { fill: isActive ? "#e0d6ff" : getKindColor(thought.kind) }, "●"),
+          svg("tspan", { dx: 6 }, label),
         );
+        group.append(kind);
       }
-      group.append(...textElements);
+      group.append(svg("text", { class: "node-title", y: showKindLabel ? 12 : 1 }, titleText));
       if (showCreateHandles) {
         const handleGap = NODE_CREATE_HANDLE_GAP;
         const handles = [
@@ -451,7 +418,7 @@ export function renderGraphView(ctx: GraphRenderContext): void {
               class: "node-handle-hit",
               r: 22,
             }),
-            svg("circle", { class: "node-handle-button", r: 8.5 }),
+            svg("circle", { class: "node-handle-button", r: 10 }),
             svg("line", { class: "node-handle-plus-line", x1: -3.6, y1: 0, x2: 3.6, y2: 0 }),
             svg("line", { class: "node-handle-plus-line", x1: 0, y1: -3.6, x2: 0, y2: 3.6 }),
           );

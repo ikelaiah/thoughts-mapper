@@ -20,7 +20,7 @@ export function renderInline(text: string, resolveMention: MentionResolver = () 
     .replace(/\[\[([^\]]+)\]\]/g, (_, label: string) => {
       const thought = resolveMention(unescapeHtml(label));
       if (!thought) return `<span class="mention-missing">[[${label}]]</span>`;
-      return `<button type="button" class="mention-link" data-mention-id="${thought.id}">${label}</button>`;
+      return `<button type="button" class="mention-link" data-mention-id="${escapeHtml(thought.id).replace(/"/g,"&quot;")}">${label}</button>`;
     })
     .replace(/`([^`]+)`/g, (_, code: string) => `<code>${code}</code>`)
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
@@ -29,7 +29,7 @@ export function renderInline(text: string, resolveMention: MentionResolver = () 
     .replace(/_([^_]+)_/g, "<em>$1</em>")
     .replace(/~~([^~]+)~~/g, "<del>$1</del>")
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label: string, url: string) => {
-      const safe = /^(https?:|mailto:|\/|#)/i.test(url) ? url : "#";
+      const safe = /^(https?:|mailto:|\/|#)/i.test(url) ? url.replace(/"/g,"&quot;") : "#";
       return `<a href="${safe}" target="_blank" rel="noopener noreferrer">${label}</a>`;
     });
 }
@@ -37,7 +37,7 @@ export function renderInline(text: string, resolveMention: MentionResolver = () 
 // Minimal, dependency-free markdown -> HTML for notes. Supports headings, lists,
 // blockquotes, fenced code, horizontal rules, paragraphs, and inline formatting.
 // Input is HTML-escaped up front so rendered notes can't inject markup.
-export function renderMarkdown(source: unknown, resolveMention: MentionResolver = () => null): string {
+export function renderMarkdown(source: unknown, resolveMention: MentionResolver = () => null, editableTasks = false): string {
   const lines = escapeHtml(source).replace(/\r\n?/g, "\n").split("\n");
   const out: string[] = [];
   let listType: "ol" | "ul" | null = null;
@@ -121,7 +121,8 @@ export function renderMarkdown(source: unknown, resolveMention: MentionResolver 
       }
       if (task) {
         const checked = task[1].toLowerCase() === "x" ? " checked" : "";
-        out.push(`<li class="task-item"><input type="checkbox" disabled${checked} />${renderInline(task[2].trim(), resolveMention)}</li>`);
+        const attributes = editableTasks ? `data-task-line="${i}" aria-label="${task[2].trim().replace(/"/g, "&quot;")}"` : "disabled";
+        out.push(`<li class="task-item"><input type="checkbox" ${attributes}${checked} />${renderInline(task[2].trim(), resolveMention)}</li>`);
       } else {
         out.push(`<li>${renderInline((ordered ? ordered[1] : unordered[1]).trim(), resolveMention)}</li>`);
       }

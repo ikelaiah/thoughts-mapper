@@ -1,3 +1,4 @@
+import { wikiTitles } from "./library";
 import { defaultKindDefinitions, seedState } from "./constants";
 import { normalizeTags } from "./normalizers";
 import type { Link, ProjectState, Thought, ThoughtAttachment } from "./types";
@@ -46,12 +47,12 @@ export function slugifyFilename(value: unknown, fallback = "thought"): string {
 }
 
 export function projectToMarkdownFiles(projectName: string, state: ProjectState): TextFile[] {
-  const used = new Set<string>();
+  const used = new Set<string>(["index.md"]);
   const files = state.thoughts
     .slice()
     .sort((a, b) => a.title.localeCompare(b.title))
     .map((thought) => {
-      const base = slugifyFilename(thought.title, thought.id);
+      const base = slugifyFilename(thought.title, slugifyFilename(thought.id));
       let filename = `${base}.md`;
       let suffix = 2;
       while (used.has(filename)) {
@@ -75,27 +76,53 @@ export function projectToMarkdownFiles(projectName: string, state: ProjectState)
 }
 
 export function projectToMarkdownBundle(projectName: string, state: ProjectState): string {
-  return projectToMarkdownFiles(projectName, state)
-    .map((file) => `<!-- ${file.name} -->\n\n${file.text.trim()}`)
-    .join("\n\n---\n\n");
+  return "<!-- thoughts-mapper-bundle -->\n"+projectToMarkdownFiles(projectName,state)
+    .map(file => "<!-- mapper-file "+file.name+" -->\n"+file.text).join("\n\n");
+}
+
+function unpack(file: TextFile): TextFile[] {
+  if (!file.text.startsWith("<!-- thoughts-mapper-bundle -->")) return [file];
+  const parts = file.text.split(/(?:^|\r?\n\r?\n)<!-- mapper-file ([^\n]+) -->\r?\n/m);
+  const result: TextFile[] = [];
+  for (let i=1;i<parts.length;i+=2) result.push({name:parts[i], text:parts[i+1]});
+  return result;
 }
 
 export function markdownFilesToState(files: TextFile[], base: ProjectState = seedState): ProjectState {
-  const markdownFiles = files
-    .filter((file) => MARKDOWN_EXTENSION.test(file.name) && !/^index\.md$/i.test(file.name))
-    .sort((a, b) => a.name.localeCompare(b.name));
-  const thoughts = markdownFiles.map((file, index) => markdownFileToThought(file, index));
+  const markdownFiles = files.filter(f => MARKDOWN_EXTENSION.test(f.name)).flatMap(unpack)
+    .filter(f => !f.text.startsWith("<!-- thoughts-mapper-index -->"))
+    .sort((a,b) => a.name.localeCompare(b.name));
+  const records = markdownFiles.map(readMarkdown);
+  const thoughts = records.map(r => r.thought);
+  const ids = new Set(thoughts.map(t => t.id));
+  if (ids.size !== thoughts.length) throw new Error("Duplicate note IDs");
+  const kinds = new Map((base.kinds || defaultKindDefinitions).map(k => [k.id,k]));
+  const paths = new Map(markdownFiles.map((f,i) => [new URL(f.name,"https://local/").pathname,thoughts[i]]));
+  for (const r of records) if (r.definition?.id) kinds.set(r.definition.id,r.definition);
   const byTitle = new Map(thoughts.map((thought) => [thought.title.toLowerCase(), thought]));
   const links: Link[] = [];
   const seenLinks = new Set<string>();
-  const addLink = (from: string, to: string, type: "parent" | "related") => {
+  const addLink = (from: string, to: string, type: "parent" | "related", original?: Link) => {
     const key = type === "related" ? `related:${[from, to].sort().join(":")}` : `parent:${from}:${to}`;
     if (seenLinks.has(key) || from === to) return;
     seenLinks.add(key);
-    links.push({ id: makeId("l"), from, to, type });
+    links.push({ id: original?.id || makeId("l"), from, to, type, name:original?.name });
   };
 
-  thoughts.forEach((thought) => {
+  for (const {thought,links} of records) {
+    for (const link of links) if (ids.has(link?.to)) addLink(thought.id,link.to,link.type,link);
+  }
+  thoughts.forEach((thought,index) => {
+    const related = (target?: Thought) => {
+      if (target && !links.some(l => l.type === "parent" && [l.from,l.to].includes(thought.id) && [l.from,l.to].includes(target.id)))
+        addLink(thought.id,target.id,"related");
+    };
+    for (const match of thought.note.matchAll(/\]\(([^)]+?\.md(?:#[^)]*)?)\)/gi)) {
+      const file = new URL(markdownFiles[index].name,"https://local/");
+      if (/^(?:[a-z]+:|\/\/)/i.test(match[1])) continue;
+      const url = new URL(match[1],file);
+      if (url.origin === file.origin) related(paths.get(url.pathname));
+    }
     getMarkdownConnectionEntries(thought.note).forEach((entry) => {
       const target = byTitle.get(entry.title.toLowerCase());
       if (!target || target.id === thought.id) return;
@@ -103,15 +130,15 @@ export function markdownFilesToState(files: TextFile[], base: ProjectState = see
       else if (entry.role === "child") addLink(thought.id, target.id, "parent");
       else addLink(thought.id, target.id, "related");
     });
-    getWikiMentions(removeMarkdownConnectionLines(thought.note)).forEach((title) => {
+    wikiTitles(removeMarkdownConnectionLines(thought.note)).forEach((title) => {
       const target = byTitle.get(title.toLowerCase());
       if (!target || target.id === thought.id) return;
-      addLink(thought.id, target.id, "related");
+      related(target);
     });
   });
 
   return {
-    kinds: clone(base.kinds || defaultKindDefinitions),
+    kinds: clone([...kinds.values()]),
     defaultKindId: base.defaultKindId || defaultKindDefinitions[0].id,
     thoughts,
     links,
@@ -234,65 +261,50 @@ export function opmlDocumentToState(document: Document, base: ProjectState = see
 }
 
 function thoughtToMarkdown(thought: Thought, state: ProjectState): string {
-  const connections = state.links
-    .filter((link) => link.from === thought.id || link.to === thought.id)
-    .map((link) => {
-      const otherId = link.from === thought.id ? link.to : link.from;
-      const other = state.thoughts.find((item) => item.id === otherId);
-      if (!other) return "";
-      const label = link.type === "related" ? "related" : link.from === thought.id ? "child" : "parent";
-      return `- ${label}: [[${other.title}]]`;
-    })
-    .filter(Boolean);
-  const metadata = [
-    `kind: ${thought.kind}`,
-    thought.tags.length ? `tags: ${thought.tags.map((tag) => `#${tag}`).join(" ")}` : "",
-    thought.attachments?.length ? "sources:" : "",
-    ...(thought.attachments || []).map((source) => `- ${source.kind}: ${source.title} <${source.ref}>`),
-  ].filter(Boolean);
-  return [
-    `# ${thought.title}`,
-    "",
-    ...metadata,
-    "",
-    connections.length ? "## Connections" : "",
-    ...connections,
-    connections.length ? "" : "",
-    thought.note.trim(),
-    "",
-  ].filter((line, index, lines) => line !== "" || lines[index - 1] !== "").join("\n");
+  const {title,note,tags,...fields} = thought;
+  const metadata = {
+    ...fields,
+    definition: state.kinds.find(k => k.id === thought.kind),
+    links: state.links.filter(l => l.from === thought.id),
+  };
+  return ["---", "title: "+JSON.stringify(title), "tags: "+JSON.stringify(tags),
+    "thoughts_mapper: "+JSON.stringify(metadata), "---", note].join("\n");
 }
 
 function createMarkdownIndex(projectName: string, state: ProjectState): string {
-  return [
-    `# ${projectName || "Thoughts Mapper"}`,
-    "",
-    ...state.thoughts
-      .slice()
-      .sort((a, b) => a.title.localeCompare(b.title))
-      .map((thought) => `- [[${thought.title}]]${thought.tags.length ? ` ${thought.tags.map((tag) => `#${tag}`).join(" ")}` : ""}`),
-    "",
-  ].join("\n");
+  return ["<!-- thoughts-mapper-index -->", "# "+projectName, "",
+    ...state.thoughts.map(t => "- [["+t.title+"]]"), "",
+    ...state.links.map(l => {
+      const title = (id: string) => state.thoughts.find(t => t.id === id)?.title;
+      return "- [["+title(l.from)+"]] "+(l.name || (l.type === "parent" ? "→" : "↔"))+" [["+title(l.to)+"]]";
+    })].join("\n");
 }
 
-function markdownFileToThought(file: TextFile, index: number): Thought {
-  const text = stripFrontMatter(file.text).trim();
-  const titleMatch = text.match(/^#\s+(.+)$/m);
-  const title = (titleMatch?.[1] || filenameToTitle(file.name)).trim().slice(0, 80) || "Untitled";
-  const note = titleMatch ? text.replace(titleMatch[0], "").trim() : text;
-  const tags = normalizeTags([...text.matchAll(/(^|\s)#([a-z0-9][a-z0-9-]{0,31})/gi)].map((match) => match[2]));
-  const columns = 4;
-  return {
-    id: makeId("t"),
-    title,
-    kind: defaultKindDefinitions[0].id,
-    note,
-    tags,
-    attachments: [],
-    updatedAt: new Date().toISOString(),
-    x: (index % columns) * 250 - 375,
-    y: Math.floor(index / columns) * 180,
+function readMarkdown(file: TextFile, index: number) {
+  const header = /^---\r?\n([\s\S]*?)^---[ \t]*(?:\r?\n|$)/m.exec(file.text);
+  const front = header?.index === 0 ? header[1] : "";
+  const text = front ? file.text.slice(header[0].length) : file.text;
+  const field = (key:string) => {
+    const value = front.match(new RegExp("^"+key+":[ \\t]*(.*)$","m"))?.[1]?.trim();
+    if (!value) return undefined;
+    try { return JSON.parse(value); } catch { return value.replace(/^['"]|['"]$/g,""); }
   };
+  const meta = field("thoughts_mapper");
+  const own = typeof meta?.id === "string";
+  const heading = text.match(/^#\s+(.+)$/m);
+  const title = String(field("title") || heading?.[1] || filenameToTitle(file.name)).trim().slice(0,80);
+  const yamlTags = field("tags") ?? front.match(/^tags:[ \t]*\r?\n((?:[ \t]*- .+\r?\n?)+)/m)?.[1].split(/\r?\n/).map(t => t.replace(/^\s*-\s*/,""));
+  const tags = normalizeTags(Array.isArray(yamlTags) ? yamlTags : String(yamlTags || "").replace(/[\[\]"']/g,""));
+  if (!own) tags.push(...Array.from(text.matchAll(/(^|\s)#([a-z0-9][a-z0-9-]{0,31})/gi),m => m[2]));
+  const thought: Thought = {
+    id: own ? meta.id : makeId("t"), title,
+    kind: own ? meta.kind : field("kind") || text.match(/^kind: ([\w-]+)$/m)?.[1] || defaultKindDefinitions[0].id,
+    note: own || field("title") ? text : text.replace(/^# .+(?:\r?\n|$)/,"").trim(),
+    tags:normalizeTags(tags), attachments:own ? meta.attachments : [],
+    favorite:own && meta.favorite === true, updatedAt:own ? meta.updatedAt : new Date().toISOString(),
+    x:own ? meta.x : (index%4)*250-375, y:own ? meta.y : Math.floor(index/4)*180,
+  };
+  return { thought, definition:own && meta.definition, links:own && Array.isArray(meta.links) ? meta.links as Link[] : [] };
 }
 
 function jsonCanvasNodeToThought(node: JsonCanvasNode, index: number): Thought | null {
@@ -344,10 +356,6 @@ function thoughtToOpmlOutline(thought: Thought, state: ProjectState, placed: Set
   return [`${padding}<outline ${attrs}>`, ...children, `${padding}</outline>`].join("\n");
 }
 
-function stripFrontMatter(text: string): string {
-  return text.replace(/^---\s*[\s\S]*?\s*---\s*/, "");
-}
-
 function filenameToTitle(name: string): string {
   return name
     .replace(/\\/g, "/")
@@ -356,14 +364,6 @@ function filenameToTitle(name: string): string {
     ?.replace(MARKDOWN_EXTENSION, "")
     .replace(/[-_]+/g, " ")
     .replace(/\b\w/g, (char) => char.toUpperCase()) || "Untitled";
-}
-
-function getWikiMentions(text: string): string[] {
-  return [...new Set(
-    [...String(text || "").matchAll(/\[\[([^\]]{1,80})\]\]/g)]
-      .map((match) => match[1].trim())
-      .filter(Boolean),
-  )];
 }
 
 function getMarkdownConnectionEntries(text: string): { role: "parent" | "child" | "related"; title: string }[] {

@@ -1,12 +1,12 @@
 # Thoughts Mapper
 
-![Version](https://img.shields.io/badge/version-0.1.0-4c7fb8)
+![Version](https://img.shields.io/badge/version-0.8.0-4c7fb8)
 ![Status](https://img.shields.io/badge/status-MVP-2f8f83)
 ![Storage](https://img.shields.io/badge/storage-local--first-206b62)
 ![Stack](https://img.shields.io/badge/stack-TypeScript%20%2B%20Vite-d49436)
 ![Build](https://img.shields.io/badge/build-vite-8067b3)
 
-**Version:** `0.1.0`
+**Version:** `0.8.0`
 
 **A calm, visual second brain for people who want connections without complexity.**
 
@@ -25,10 +25,10 @@ Then open the local URL printed by Vite. Your data is saved in this browser usin
 
 ## 🧭 First 5 Minutes
 
-1. Pick a starter project from the left panel, or keep **My first map**.
-2. Add a thought with **Capture a thought...**.
+1. Explore the sample Japan trip in **My first map**, or choose **Manage projects** beside the project selector to create a new project.
+2. Choose **New thought** or press **Ctrl+K** to capture an idea in the inbox.
 3. Select a thought to edit its title, type, tags, and notes in the right panel.
-4. Use **Connect to...** to search for another thought, then choose whether it sits above, below, or beside the selected thought.
+4. Open **Links** and use **Connect to...** to search for another thought, then choose whether it sits above, below, or beside the selected thought.
 5. Click any thought in the graph or library to smoothly refocus the map.
 
 The visual graph keeps the selected thought central. Thoughts that frame it sit above, thoughts that flow from it sit below, and lateral connections stay nearby so the local context is easy to read.
@@ -45,7 +45,7 @@ The visual graph keeps the selected thought central. Thoughts that frame it sit 
 - **Add below** when the other thought follows from this one.
 - **Connect beside** when the thoughts are associated without a clear up/down direction.
 
-**Write notes where they belong.** Click the note preview to edit. Use Markdown for structure and `[[Thought title]]` mentions to surface possible connections.
+**Write notes where they belong.** Write directly in the Notes tab. Use Markdown for structure and `[[Thought title]]` mentions to surface possible connections.
 
 **Keep your data portable.** Use the **Data** menu for JSON backup, JSON import, and notes export.
 
@@ -106,10 +106,12 @@ The UI is designed to make the graph feel stable instead of jumpy:
 - New and reconnected lines draw from source to target
 - Removed connections fade out before the layout settles
 - Disconnected nodes briefly dim so the change is understandable
-- Type color appears as a slim ribbon instead of overwhelming the node
+- Type colors appear beside the labels on the cards
 - Type labels stay quiet and appear mainly when selected, connected, previewed, or zoomed in
 
-Use **Settings** to adjust:
+Calm mode starts with direct connections. Use the layers button beside the zoom controls to include more distant thoughts. Solid lines indicate hierarchy and dashed lines indicate related thoughts. Use **Fit map** to frame the visible cards. Drag either panel divider or focus it and press the arrow keys to resize it.
+
+Use **Settings** to adjust the following options.
 
 - Line thickness
 - Straight or curved connections
@@ -120,18 +122,21 @@ Use **Settings** to adjust:
 
 ## 📝 Notes
 
-Notes support a small, dependency-free Markdown renderer:
+The Notes tab and focus mode share one CodeMirror editor. Expand a note with the corner icon above its title. Your selection and undo history travel with you. Changes save locally as Markdown.
 
-- Headings
-- Paragraphs
-- Lists and checklists
-- Blockquotes
-- Code blocks and inline code
-- Bold, italic, strikethrough
-- Links
-- `[[Thought title]]` mentions
+- Select text and use **Bold** or **Italic** (Ctrl/Cmd+B or Ctrl/Cmd+I). The toolbar also creates headings, bullet lists and checklists.
+- Press Enter to continue a list. Click a checkbox to toggle it.
+- Type `[[` and choose a thought with the arrow keys and Enter. Click the formatted mention to visit it. Choose **Create linked note** to start a new note without leaving the editor. Selecting a suggestion connects the notes on the map. Manually typed mentions create automatic backlinks and appear in Links for optional map connections.
+- Use the **•••** menu for numbered lists, quotes, strikethrough, web links, images, tables, code, undo and redo.
+- Click a table to edit its Markdown. Remote images load only when you choose **Load image**.
+- Use **Markdown source** (`</>`) to show every marker or edit a link destination. Switch back to resume live formatting.
 
-Click the note preview to edit. Blur the editor to return to preview mode.
+## Finding and connecting notes
+
+- Search across projects by title, text, type, tag or project name. Press Ctrl/Cmd+F outside the editor, then use the arrow keys and Enter. Empty search returns to the active project.
+- Click the star above a title to add a favorite. Favorites travel with the project. Recent shows up to 50 visits in this browser. The arrows beside the star navigate this session, including across projects.
+- Drag one card onto another to connect them. Drag from a plus handle to choose the relationship by direction. Click a plus to create a new thought.
+- Open Settings for the violet light theme, dark theme, high contrast and other palettes.
 
 ## 💾 Data Menu
 
@@ -141,7 +146,10 @@ Use the **Data** menu in the left panel:
 - **Import JSON** restores a full backup or replaces the current map with a single exported map.
 - **Export notes** creates a Markdown document of your thoughts, notes, tags, and connections.
 
-Because storage is browser-local, regular JSON backups are the safest way to move or preserve your maps.
+- **Markdown folder** exports separate notes with YAML front matter. **Markdown bundle** combines them into one reimportable file. Use **Import Markdown files** or **Import Markdown folder** to create a new project. Import reads simple title and tag fields, wiki mentions and relative Markdown links. Keep the generated metadata for named connections, sources, types and favorites.
+- **Backups & recovery** holds manual project snapshots and up to five automatic copies of all projects. The first edit in a five-minute window preserves the preceding state. Deleting a note, replacing data or restoring a backup also saves a copy.
+
+Production builds cache the app after the first successful load on HTTPS or localhost. Once cached, reopen the same address offline. Clearing site data removes notes and local recovery copies. Keep regular JSON downloads somewhere safe. Remote images need a network connection.
 
 ## 🔒 Privacy
 
@@ -152,6 +160,7 @@ Thoughts Mapper runs locally in your browser. There is no sync backend, account 
 - `index.html` — app markup and controls
 - `styles.css` — visual design, layout, themes, and animations
 - `src/main.ts` — application orchestration, state changes, and feature workflows
+- `src/note-editor.ts` and `src/note-format.ts` — live Markdown editing and formatting commands
 - `src/ui-elements.ts` — the typed selector registry shared by UI features
 - `src/ui-events.ts` — event binding separated from feature behavior
 - `src/graph-queries.ts` — read-only relationship traversal and inbox/graph queries

@@ -26,3 +26,11 @@ describe("renderMarkdown", () => {
     expect(html).not.toContain("javascript:alert");
   });
 });
+
+it("maps editable tasks to Markdown source lines and keeps other previews read-only", () => {
+  const note = 'Plans\r\n\r\n- [x] Book "Tokyo"\r\n- [ ] Pack';
+  const html = renderMarkdown(note, undefined, true);
+  expect(html).toContain('data-task-line="2" aria-label="Book &quot;Tokyo&quot;" checked');
+  expect(html).toContain('data-task-line="3" aria-label="Pack"');
+  expect(renderMarkdown(note)).toContain('type="checkbox" disabled checked');
+});

@@ -64,13 +64,6 @@ export type UiEventHandlers = {
   onTagChange: () => void;
   openNoteWorkspace: () => void;
   closeNoteWorkspace: () => void;
-  onNoteInput: () => void;
-  onNoteBlur: () => void;
-  onNotePreviewClick: (event: MouseEvent) => void;
-  onNotePreviewKeydown: (event: KeyboardEvent) => void;
-  onNoteWorkspaceInput: () => void;
-  onNoteWorkspaceKeydown: (event: KeyboardEvent) => void;
-  onNoteWorkspacePaste: (event: ClipboardEvent) => void;
   onLinkSubmit: (event: SubmitEvent) => void;
   onConnectedThoughtSubmit: (event: SubmitEvent) => void;
   onAttachmentSubmit: (event: SubmitEvent) => void;
@@ -177,13 +170,6 @@ export function bindUiEvents(els: AppElements, handlers: UiEventHandlers): void 
   els.tagInput.addEventListener("change", handlers.onTagChange);
   els.openNoteWorkspaceButton.addEventListener("click", handlers.openNoteWorkspace);
   els.closeNoteWorkspaceButton.addEventListener("click", handlers.closeNoteWorkspace);
-  els.noteInput.addEventListener("input", handlers.onNoteInput);
-  els.noteInput.addEventListener("blur", handlers.onNoteBlur);
-  els.notePreview.addEventListener("click", handlers.onNotePreviewClick);
-  els.notePreview.addEventListener("keydown", handlers.onNotePreviewKeydown);
-  els.noteWorkspaceInput.addEventListener("input", handlers.onNoteWorkspaceInput);
-  els.noteWorkspaceInput.addEventListener("keydown", handlers.onNoteWorkspaceKeydown);
-  els.noteWorkspaceInput.addEventListener("paste", handlers.onNoteWorkspacePaste);
   els.linkForm.addEventListener("submit", handlers.onLinkSubmit);
   els.connectedThoughtForm.addEventListener("submit", handlers.onConnectedThoughtSubmit);
   els.attachmentForm.addEventListener("submit", handlers.onAttachmentSubmit);

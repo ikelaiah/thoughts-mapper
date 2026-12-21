@@ -51,22 +51,37 @@ export function calculateFitView(
   };
 }
 
-export function getCurvePath(from: Point, to: Point): string {
+export function getCurvePath(from: Point, to: Point, vertical = Math.abs(to.y - from.y) >= Math.abs(to.x - from.x)): string {
+  const start = `M ${from.x} ${from.y}`;
+  if (from.x === to.x || from.y === to.y) return `${start} L ${to.x} ${to.y}`;
+  const x = (from.x + to.x) / 2;
+  const y = (from.y + to.y) / 2;
+  return vertical
+    ? `${start} C ${from.x} ${y}, ${to.x} ${y}, ${to.x} ${to.y}`
+    : `${start} C ${x} ${from.y}, ${x} ${to.y}, ${to.x} ${to.y}`;
+}
+
+// Leave each card perpendicular to its edge, including during refocus animations.
+export function routeCurve(
+  from: Point,
+  to: Point,
+  a: NodeBox,
+  b: NodeBox,
+  related: boolean,
+  settings: Pick<MapSettings, "lineEndpoint" | "lineThickness">,
+): string {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
-  const distance = Math.hypot(dx, dy) || 1;
-  const bend = clamp(distance * 0.08, 18, 56);
-  const direction = dx >= 0 ? 1 : -1;
-  const verticalBias = Math.abs(dy) > Math.abs(dx) ? 0.18 : 0.08;
-  const c1 = {
-    x: from.x + dx * 0.38 + direction * bend,
-    y: from.y + dy * verticalBias,
-  };
-  const c2 = {
-    x: from.x + dx * 0.62 - direction * bend,
-    y: to.y - dy * verticalBias,
-  };
-  return `M ${from.x} ${from.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${to.x} ${to.y}`;
+  const spaceY = Math.abs(dy) - (a.height + b.height) / 2;
+  const spaceX = Math.abs(dx) - (a.width + b.width) / 2;
+  const vertical = spaceX <= 0 || (!related && spaceY > 0);
+  const space = vertical ? spaceY : spaceX;
+  const gap = settings.lineEndpoint === "floating" ? clamp(space / 5, 0, 10 + settings.lineThickness) : 0;
+  const anchor = (point: Point, box: NodeBox, sign: number) => ({
+    x: point.x + (vertical ? 0 : sign * Math.sign(dx) * (box.width / 2 + gap)),
+    y: point.y + (vertical ? sign * Math.sign(dy) * (box.height / 2 + gap) : 0),
+  });
+  return getCurvePath(anchor(from, a, 1), anchor(to, b, -1), vertical);
 }
 
 export function getNodeBox({
@@ -95,7 +110,7 @@ export function getNodeBox({
     : 1;
   const baseWidth = getContentNodeWidth(thought, {
     min: depthEffects
-      ? mobile ? (isActive ? 146 : isNear ? 126 : 114) : isActive ? 164 : isNear ? 142 : 124
+      ? mobile ? (isActive ? 128 : isNear ? 105 : 100) : isActive ? 164 : isNear ? 142 : 124
       : mobile ? 126 : 142,
     max: depthEffects
       ? mobile ? (isActive ? 210 : isNear ? 184 : 160) : isActive ? 228 : isNear ? 210 : 184
@@ -105,7 +120,7 @@ export function getNodeBox({
     getKindName,
   });
   const baseHeight = depthEffects
-    ? mobile ? (isActive ? 62 : isNear ? 58 : 54) : isActive ? 66 : isNear ? 62 : 58
+    ? mobile ? (isActive ? 72 : isNear ? 68 : 58) : isActive ? 78 : isNear ? 72 : 62
     : mobile ? 58 : 62;
   const hitBaseWidth = mobile ? Math.max(baseWidth + 28, 72 / scale) : baseWidth;
   const hitBaseHeight = mobile ? Math.max(baseHeight + 22, 56 / scale) : baseHeight;

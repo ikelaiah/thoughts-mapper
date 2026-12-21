@@ -8,6 +8,7 @@ export type Thought = {
   id: string;
   title: string;
   kind: string;
+  favorite?: boolean;
   note: string;
   tags: string[];
   attachments: ThoughtAttachment[];
@@ -123,13 +124,12 @@ export type SelectThoughtOptions = { center?: boolean };
 export type CenterOptions = { save?: boolean };
 export type RowOptions = { gap?: number };
 export type ColumnOptions = { gap?: number; side?: "left" | "right" };
-export type ParentRelatedOptions = { sideGap?: number; gap?: number };
 export type CreateKindOptions = { assignToThoughtId?: string };
 export type AddKindOptions = { select?: boolean; makeDefault?: boolean };
 export type MobileLibraryOptions = { focusSearch?: boolean };
 
 export type PointerMode =
-  | { type: "node"; id: string }
+  | { type: "node"; id: string; startX:number; startY:number }
   | { type: "create-handle"; id: string; relation: LinkRelation; direction: CreateHandleDirection; startX: number; startY: number }
   | { type: "pan" };
 
@@ -178,6 +178,14 @@ export type GraphTransitionOptions = {
 
 export type AppElements = {
   appShell: HTMLElement;
+  manageProject: HTMLDetailsElement;
+  captureToggle: HTMLButtonElement;
+  addConnection: HTMLButtonElement;
+  zoomIn: HTMLButtonElement;
+  zoomOut: HTMLButtonElement;
+  depthToggle: HTMLButtonElement;
+  noteConnections: HTMLElement;
+  shortcutCount: HTMLElement;
   leftResizeHandle: HTMLElement;
   rightResizeHandle: HTMLElement;
   saveState: HTMLElement;
@@ -190,6 +198,14 @@ export type AppElements = {
   templateSelect: HTMLSelectElement;
   newProjectNameInput: HTMLInputElement;
   createTemplateButton: HTMLButtonElement;
+  libraryTabs: HTMLElement;
+  favoriteButton: HTMLButtonElement;
+  backButton: HTMLButtonElement;
+  forwardButton: HTMLButtonElement;
+  referencesList: HTMLElement;
+  bundleButton: HTMLButtonElement;
+  markdownFilesInput: HTMLInputElement;
+  recoveryList: HTMLElement;
   searchInput: HTMLInputElement;
   quickCaptureForm: HTMLFormElement;
   quickCaptureInput: HTMLInputElement;
@@ -284,8 +300,9 @@ export type AppElements = {
   placeThoughtButton: HTMLButtonElement;
   placePreviewText: HTMLElement;
   openNoteWorkspaceButton: HTMLButtonElement;
-  noteInput: HTMLTextAreaElement;
-  notePreview: HTMLElement;
+  noteSlot: HTMLElement;
+  noteEditor: HTMLElement;
+  noteSaveState: HTMLElement;
   noteWorkspace: HTMLElement;
   noteWorkspaceTitle: HTMLElement;
   noteWorkspaceInput: HTMLElement;

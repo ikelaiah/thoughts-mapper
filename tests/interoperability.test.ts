@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { jsonCanvasToState, markdownFilesToState, projectToJsonCanvas, projectToMarkdownFiles } from "../src/interoperability";
+import { projectToMarkdownBundle, jsonCanvasToState, markdownFilesToState, projectToJsonCanvas, projectToMarkdownFiles } from "../src/interoperability";
 import { sanitizeState } from "../src/app-data";
 
 describe("interoperability", () => {
@@ -39,4 +39,33 @@ describe("interoperability", () => {
     expect(restored.links).toHaveLength(1);
     expect(restored.links[0].type).toBe("related");
   });
+});
+
+it("round-trips folders and bundles with tags, kinds, sources and named links", () => {
+  const state = sanitizeState({
+    kinds: [{id:"trip",name:"Holiday",color:"#123456"}],
+    thoughts: [
+      {id:"a",title:"Index",note:"# Keep this\n\n[[Zebra]]  \n",kind:"trip",tags:["city"],favorite:true,
+        attachments:[{id:"site",title:"Site",kind:"url",ref:"https://example.com"}]},
+      {id:"b",title:"Zebra",note:"---\r\nA\r\n",kind:"trip"},
+    ],
+    links:[{id:"x",from:"a",to:"b",type:"parent",name:"links to"}],
+  });
+  const files = projectToMarkdownFiles("Trip",state);
+  expect(files.map(f=>f.name)).toContain("index-2.md");
+  for (const inputs of [files,[{name:"bundle.md",text:projectToMarkdownBundle("Trip",state)}]]) {
+    const restored = sanitizeState(markdownFilesToState(inputs));
+    expect(restored.thoughts).toEqual(state.thoughts);
+    expect(restored.links).toEqual(state.links);
+    expect(restored.kinds).toContainEqual(state.kinds[0]);
+  }
+});
+
+it("reads external index files, tags and relative Markdown links", () => {
+  const state = markdownFilesToState([
+    { name:"folder/index.md",text:"---\ntitle: Atlas\ntags:\n - hiking\n - walks\n---\nRead [here](New%20York.md#map)" },
+    { name:"folder/New York.md",text:"# The city\n\nHello" },
+  ]);
+  expect(state.thoughts.find(t=>t.title==="Atlas").tags).toEqual(["hiking","walks"]);
+  expect(state.links).toHaveLength(1);
 });

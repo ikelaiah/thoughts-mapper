@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { calculateFitView, getNodeBox, getTrimmedLinkEndpoints, resolveThoughtOverlaps } from "../src/graph-layout";
+import { calculateFitView, getNodeBox, getTrimmedLinkEndpoints, resolveThoughtOverlaps, routeCurve } from "../src/graph-layout";
 import type { NodeBox, PositionMap, Thought } from "../src/types";
 
 const box: NodeBox = {
@@ -153,5 +153,28 @@ describe("resolveThoughtOverlaps", () => {
     const horizontalDistance = Math.abs(positions.get("b")!.x - positions.get("a")!.x);
     expect(horizontalDistance).toBeGreaterThanOrEqual(140);
     expect(horizontalDistance).toBeLessThan(140.02);
+  });
+});
+
+describe("routeCurve", () => {
+  const settings = { lineEndpoint: "touching" as const, lineThickness: 2 };
+  const origin = { x: 0, y: 0 };
+
+  it("uses the top and bottom edges for hierarchy branches, even on wide rows", () => {
+    const wide = { ...box, width: 190, height: 80 };
+    expect(routeCurve(origin, { x: 400, y: 150 }, wide, box, false, settings))
+      .toBe("M 0 40 C 0 80, 400 80, 400 120");
+  });
+
+  it("uses side anchors for related thoughts and a straight segment when aligned", () => {
+    expect(routeCurve(origin, { x: -220, y: 80 }, box, box, true, settings))
+      .toBe("M -60 0 C -110 0, -110 80, -160 80");
+    expect(routeCurve(origin, { x: 0, y: -200 }, box, box, false, settings))
+      .toBe("M 0 -30 L 0 -170");
+  });
+
+  it("keeps a short floating segment in a narrow gap", () => {
+    expect(routeCurve(origin, { x: 140, y: 0 }, box, box, true, { ...settings, lineEndpoint: "floating" }))
+      .toBe("M 64 0 L 76 0");
   });
 });

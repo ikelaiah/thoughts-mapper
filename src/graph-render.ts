@@ -98,6 +98,15 @@ function fitLabel(value: string, width: number, size: number, weight: number) {
   return chars.slice(0, low).join("") + "…";
 }
 
+function cardTitle(title: string, width: number, size: number) {
+  const first = fitLabel(title, width, size, 600);
+  if (title === first) return [title];
+  const prefix = first.slice(0, -1);
+  const lastSpace = prefix.lastIndexOf(" ");
+  const split = lastSpace > prefix.length / 2 ? lastSpace : prefix.length;
+  return [title.slice(0, split), fitLabel(title.slice(split).trimStart(), width, size, 600)];
+}
+
 export function renderGraphView(ctx: GraphRenderContext): void {
   const {
     state,
@@ -341,7 +350,7 @@ export function renderGraphView(ctx: GraphRenderContext): void {
       const nodeHitHeight = box.hitBaseHeight;
       const showKindLabel = isActive || isConnected || isPreview || isPreviewRelated || state.view.scale >= 1.2;
       const nodeRadius = 13;
-      const titleText = fitLabel(thought.title, nodeWidth - 16, isActive || isMobileLayout() ? 17 : 16, 600);
+      const titleLines = cardTitle(thought.title || "Untitled", nodeWidth - 16, isActive || isMobileLayout() ? 17 : 16);
       const kindText = isInboxThought(thought.id) ? "Inbox" : getKindName(thought.kind);
       const showCreateHandles = !isDeleting && !isSoftDisconnected && (isActive || isPreview);
       const nodeOpacity = isDeleting
@@ -385,7 +394,7 @@ export function renderGraphView(ctx: GraphRenderContext): void {
           ry: nodeRadius,
         }),
       );
-      if (showKindLabel) {
+      if (showKindLabel && titleLines.length === 1) {
         const label = fitLabel(kindText, nodeWidth - 36, isMobileLayout() ? 14 : 13, 500);
         const kind = svg("text", { class: "node-kind", y: -12 });
         kind.append(
@@ -394,7 +403,10 @@ export function renderGraphView(ctx: GraphRenderContext): void {
         );
         group.append(kind);
       }
-      group.append(svg("text", { class: "node-title", y: showKindLabel ? 12 : 1 }, titleText));
+      titleLines.forEach((text, index) => {
+        const y = titleLines.length > 1 ? index * 21 - 10 : showKindLabel ? 12 : 1;
+        group.append(svg("text", { class: "node-title", y }, text));
+      });
       if (showCreateHandles) {
         const handleGap = NODE_CREATE_HANDLE_GAP;
         const handles = [

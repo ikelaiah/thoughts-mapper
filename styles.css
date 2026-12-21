@@ -3282,7 +3282,7 @@ input[type="range"] {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 980px) {
   body {
     overflow: hidden;
   }
@@ -3904,7 +3904,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 #noteConnections button:hover { background: var(--row-hover); }
 #noteConnections .thought-name { font-weight: 500; }
 #noteConnections .relation-badge { background: none; color: var(--muted); font-size: 13px; font-weight: 400; }
-@media (max-width: 720px) {
+@media (max-width: 980px) {
   #captureToggle, .library-footer { display: none; }
   .stage-view-switch { order: 0; width: auto; }
   .zoom-tools { bottom: 18px; }
@@ -3915,7 +3915,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 #depthToggle[aria-pressed="true"] { color: var(--accent-strong); background: var(--badge-bg); }
 .app-shell.sidebar-hidden #settingsMenuButton { display: block; }
 .thought-list { color: var(--muted); font-size: 14px; }
-@media (max-width: 720px) {
+@media (max-width: 980px) {
   .zoom-tools { left: 14px; transform: none; }
   .node .node-title { font-size: 17px; }
   .node .node-kind { font-size: 14px; }
@@ -4029,7 +4029,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 .note-workspace-body .cm-content { padding: 12px 0 25vh; }
 .note-workspace-body .cm-line.md-h1 { font-size: 30px; }
 .note-workspace-body .cm-line.md-h2 { font-size: 24px; }
-@media (max-width:720px) {
+@media (max-width:980px) {
   .note-workspace-body { padding: 10px 14px 16px; }
   .writing-tools button, .writing-tools summary { min-height: 38px; }
 }
@@ -4045,7 +4045,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
 }
 .image-preview img { display: block; max-width: 100%; max-height: 48vh; }
 #noteSlot .writing-tools { position: sticky; top: 0; }
-@media (max-width:720px) {
+@media (max-width:980px) {
   #noteSlot .writing-tools { top: 35px; }
 }
 
@@ -4081,3 +4081,102 @@ body[data-theme="dark"][data-background="calm"] {
 #recoveryList div {display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px}
 #recoveryList button {padding:6px 10px}
 .node.drop-target .node-shell {stroke:var(--accent);stroke-width:4}
+
+/* Reading and writing workspace */
+.left-panel {gap:12px;padding-inline:16px}
+.brand {min-height:65px}
+.new-actions {display:flex;border-radius:11px;box-shadow:0 3px 8px #5d36d31a;background:linear-gradient(115deg,#7053ed,#5638c5)}
+.new-actions button {background:none;border:0;color:white;min-height:42px;display:flex;align-items:center;gap:8px;justify-content:center;font-size:15px;font-weight:600}
+.new-actions #newNote {flex:1}
+.new-actions #captureToggle {display:flex;width:44px;box-shadow:none;background:transparent;border-left:1px solid #ffffff42;border-radius:0 11px 11px 0}
+.new-actions button:hover,.new-actions #captureToggle:hover {background:#130d4b33}
+.left-panel .section-heading {padding:6px 4px 0;border:0}
+.left-panel #libraryTabs {background:none;padding:0;gap:4px}
+.left-panel #libraryTabs button[aria-pressed=true] {box-shadow:none;background:var(--badge-bg)}
+.thought-list .thought-row {min-height:44px;padding:6px 9px;grid-template-columns:25px minmax(0,1fr);border-radius:9px}
+.thought-row .kind-symbol {background:transparent;width:25px;height:25px}
+.thought-row .thought-name {font-weight:500}
+.thought-row.active .thought-name {font-weight:650}
+.filter-row {border-top:1px solid var(--line);padding-top:7px}
+.left-panel .library-footer {border:0;padding:0 0 12px}
+.right-panel {padding-inline:clamp(18px,1.8vw,32px)}
+.note-actions {height:65px;gap:3px;flex-wrap:nowrap;border-bottom:1px solid var(--line);margin:0 0 12px}
+#sections {margin-right:auto;position:relative;min-width:0}
+#sections summary {list-style:none;display:flex;align-items:center;gap:6px;cursor:pointer;font-size:15px;font-weight:600;padding:9px 0;color:var(--ink)}
+#sections summary::-webkit-details-marker {display:none}
+#sections summary .ui-icon {width:16px;color:var(--muted)}
+.section-menu {position:absolute;top:100%;left:0;width:184px;border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:7px;box-shadow:var(--shadow);z-index:12}
+#sections .details-tabs {margin:0;display:grid;grid-template-columns:1fr;height:auto;border:0}
+#sections button {display:flex;align-items:center;gap:8px;width:100%;padding:0 12px;min-height:39px;border-radius:8px;font-size:15px;box-shadow:none;justify-content:flex-start}
+#sections button.active,#sections button:hover {background:var(--badge-bg);color:var(--accent-strong)}
+#sections #deleteButton {color:var(--danger);margin-top:5px}
+.thought-title-input {font-size:30px;line-height:1.2;letter-spacing:-.9px}
+.note-meta {display:flex;align-items:center;gap:10px;min-width:0}
+.note-meta .type-pill {border-radius:6px;min-height:24px;color:var(--ink)!important;font-weight:550;font-size:13px}
+#noteTags {overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:2px 0;background:transparent;border:none;min-height:25px;color:var(--muted);font-size:14px}
+#noteTags:hover {color:var(--accent-strong)}
+.details-notes-panel {padding-top:8px}
+#noteSlot #noteEditor {grid-template-rows:auto 46px;gap:0}
+#noteSlot .writing-area {grid-row:1}
+#noteSlot .writing-tools {grid-row:2;position:sticky;top:auto;bottom:8px;box-shadow:0 4px 14px #25185910;background:var(--panel)}
+#noteSlot .writing-menu {bottom:calc(100% + 6px);top:auto}
+#noteSlot .writing-status {grid-row:2;align-items:center;gap:8px;justify-content:flex-end}
+#formatNote {margin-right:auto;background:transparent;border:none;font-size:13px;color:var(--muted);padding:0}
+#formatNote:hover {color:var(--accent-strong)}
+.note-workspace-body #formatNote {display:none}
+#noteSlot #noteEditor:is(:has(.writing-area:focus-within,.writing-tools:focus-within),.source-mode) .writing-status {display:none}
+#addConnection {width:auto;padding-inline:5px;font-size:13px}
+.thought-header textarea {resize:none;overflow:hidden;width:100%;display:block;font-family:inherit}
+
+#noteSlot #noteEditor:not(:has(.writing-area:focus-within,.writing-tools:focus-within)):not(.source-mode) .writing-tools {display:none}
+
+.writing-area .cm-content {min-height:155px}
+.writing-area .cm-editor {line-height:1.65}
+.md-mention {background:none;padding:0;text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,var(--accent) 35%,transparent)}
+#noteConnections {display:flex;flex-wrap:wrap;gap:7px}
+#noteConnections button {display:flex;align-items:center;width:auto;max-width:100%;gap:7px;min-height:34px;background:var(--row-hover);padding:5px 10px;border-radius:9px}
+#noteConnections .thought-dot {flex:none;width:7px;height:7px}
+#noteConnections .relation-badge {display:none}
+#noteConnections .thought-name {font-size:14px}
+#noteConnections button:hover {background:var(--badge-bg)}
+#newLinked {display:flex;align-items:center;gap:6px;padding:6px 0;border:none;background:none;color:var(--accent-strong);font-size:14px;justify-self:start}
+#newLinked:hover {text-decoration:underline}
+#contextMenu {width:min(320px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;padding:16px;border-radius:16px}
+#nodeCreateForm {gap:12px}
+#createLabel {font-size:14px;overflow-wrap:anywhere}
+#nodeCreateInput {font-size:18px;font-weight:550}
+#initialNote summary {font-size:14px;cursor:pointer;color:var(--muted)}
+#initialNote textarea {width:100%;margin-top:8px}
+#connectExisting {font-size:14px;background:var(--badge-bg);color:var(--accent-strong);border:none}
+#nodeCreateForm .context-actions button[type=submit] {background:#6041cd;border:0}
+#nodeCreateForm .context-actions {grid-template-columns:1fr 1.4fr}
+.node-create-handles {animation:none}
+@media (hover:hover) and (pointer:fine) {
+  .node:not(:hover) .node-create-handles {visibility:hidden}
+  .node:hover .node-create-handles {visibility:visible}
+}
+body[data-background="pastel-mint"][data-theme="light"] .map-stage {
+  background:radial-gradient(circle,#9186bf38 .8px,transparent 1px) center/24px 24px,linear-gradient(155deg,#faf9ff 10%,#f1f2fc);
+}
+.node.active .node-shell {filter:drop-shadow(0 5px 9px #4931af36)}
+@media(max-width:980px) {
+  .note-actions {height:45px;margin-bottom:3px}
+  #contextMenu:has(#nodeCreateForm:not([hidden])) {left:50%!important;transform:translateX(-50%);top:12vh!important;max-height:78dvh}
+  .thought-title-input {font-size:27px}
+  .left-panel .new-actions {flex:none}
+}
+
+@container (max-width: 599px) {
+  .node .node-title {font-size:17px}
+  .node .node-kind {font-size:14px}
+}
+@media(max-width:980px) {
+  .mobile-sheet-bar {z-index:15;min-height:0;height:0;padding:0;margin:0;top:0;overflow:visible}
+  .mobile-sheet-bar strong,.mobile-sheet-bar > span {display:none}
+  .mobile-sheet-bar #detailsCloseButton {position:absolute;right:0;top:4px;background:var(--panel)}
+  .note-actions {padding-right:42px}
+  .right-panel {gap:0}
+  .right-panel .empty-state {padding-top:40px}
+  .left-panel .library-footer {display:flex}
+  .left-panel #settingsButton {display:flex}
+}

@@ -1,12 +1,12 @@
 # Thoughts Mapper
 
-![Version](https://img.shields.io/badge/version-0.8.0-4c7fb8)
+![Version](https://img.shields.io/badge/version-0.9.0-4c7fb8)
 ![Status](https://img.shields.io/badge/status-MVP-2f8f83)
 ![Storage](https://img.shields.io/badge/storage-local--first-206b62)
 ![Stack](https://img.shields.io/badge/stack-TypeScript%20%2B%20Vite-d49436)
 ![Build](https://img.shields.io/badge/build-vite-8067b3)
 
-**Version:** `0.8.0`
+**Version:** `0.9.0`
 
 **A calm, visual second brain for people who want connections without complexity.**
 
@@ -26,9 +26,9 @@ Then open the local URL printed by Vite. Your data is saved in this browser usin
 ## 🧭 First 5 Minutes
 
 1. Explore the sample Japan trip in **My first map**, or choose **Manage projects** beside the project selector to create a new project.
-2. Choose **New thought** or press **Ctrl+K** to capture an idea in the inbox.
-3. Select a thought to edit its title, type, tags, and notes in the right panel.
-4. Open **Links** and use **Connect to...** to search for another thought, then choose whether it sits above, below, or beside the selected thought.
+2. Choose **New note**, type a title and press Enter to write. The new note links to the selected one by default. Choose **Inbox** to keep it separate, or use Ctrl/Cmd+K for quick capture.
+3. Click a title to rename it. Press Enter to move into the note. Click the tags to edit them, or use the **Notes** menu for Details, Links and Sources.
+4. Choose **Manage** next to Linked notes and use **Connect to...** to search for another thought, then choose whether it sits above, below, or beside the selected thought.
 5. Click any thought in the graph or library to smoothly refocus the map.
 
 The visual graph keeps the selected thought central. Thoughts that frame it sit above, thoughts that flow from it sit below, and lateral connections stay nearby so the local context is easy to read.
@@ -45,7 +45,7 @@ The visual graph keeps the selected thought central. Thoughts that frame it sit 
 - **Add below** when the other thought follows from this one.
 - **Connect beside** when the thoughts are associated without a clear up/down direction.
 
-**Write notes where they belong.** Write directly in the Notes tab. Use Markdown for structure and `[[Thought title]]` mentions to surface possible connections.
+**Write notes where they belong.** Write directly in the note. Use Markdown for structure and `[[Thought title]]` mentions to surface possible connections.
 
 **Keep your data portable.** Use the **Data** menu for JSON backup, JSON import, and notes export.
 
@@ -122,7 +122,7 @@ Use **Settings** to adjust the following options.
 
 ## 📝 Notes
 
-The Notes tab and focus mode share one CodeMirror editor. Expand a note with the corner icon above its title. Your selection and undo history travel with you. Changes save locally as Markdown.
+Click in the note or choose **Format** to reveal the writing tools. The note panel and focus mode share one CodeMirror editor. Expand a note with the corner icon above its title. Your selection and undo history travel with you. Changes save locally as Markdown.
 
 - Select text and use **Bold** or **Italic** (Ctrl/Cmd+B or Ctrl/Cmd+I). The toolbar also creates headings, bullet lists and checklists.
 - Press Enter to continue a list. Click a checkbox to toggle it.
@@ -135,7 +135,7 @@ The Notes tab and focus mode share one CodeMirror editor. Expand a note with the
 
 - Search across projects by title, text, type, tag or project name. Press Ctrl/Cmd+F outside the editor, then use the arrow keys and Enter. Empty search returns to the active project.
 - Click the star above a title to add a favorite. Favorites travel with the project. Recent shows up to 50 visits in this browser. The arrows beside the star navigate this session, including across projects.
-- Drag one card onto another to connect them. Drag from a plus handle to choose the relationship by direction. Click a plus to create a new thought.
+- Hover over a card to reveal its plus handles. Drag one card onto another to connect them. Drag from a plus handle to choose the relationship by direction. Click a plus to start a linked note. On a phone, tap the large **+**. On a keyboard, press Ctrl/Cmd+Enter outside text fields. If the title already exists, you can link to the existing note.
 - Open Settings for the violet light theme, dark theme, high contrast and other palettes.
 
 ## 💾 Data Menu

@@ -9,6 +9,7 @@ import {
   getNodeBox as calculateNodeBox,
   interpolate,
   interpolatePositions,
+  cameraPositionProgress,
   resolveThoughtOverlaps,
 } from "./graph-layout";
 import { createProject, sanitizeAppData, sanitizeState } from "./app-data";
@@ -154,8 +155,8 @@ type DepthLayoutOptions = {
   selectedX: number;
 };
 const PANEL_WIDTH_RULES: Record<PanelSide, { storageKey: string; defaultValue: number; min: number; max: number }> = {
-  left: { storageKey: "thoughts-mapper:left-panel-width", defaultValue: 272, min: 240, max: 460 },
-  right: { storageKey: "thoughts-mapper:right-panel-width", defaultValue: 346, min: 300, max: 560 },
+  left: { storageKey: "thoughts-mapper:left-panel-width", defaultValue: 260, min: 240, max: 460 },
+  right: { storageKey: "thoughts-mapper:right-panel-width", defaultValue: 396, min: 300, max: 560 },
 };
 let panelWidths: Record<PanelSide, number> = {
   left: readPanelWidth("left"),
@@ -190,7 +191,7 @@ let undoStack: string[] = [];
 let redoStack: string[] = [];
 let showInboxOnly = false;
 let sidebarHidden = false;
-let detailsHidden = window.innerWidth > 720 && window.innerWidth <= 980;
+let detailsHidden = false;
 let extendedConnections = false;
 let newProjectPanelOpen = false;
 let moreMenuOpen = false;
@@ -207,7 +208,7 @@ let commandPaletteOpen = false;
 let commandPaletteMode: CommandPaletteMode = "root";
 let commandPaletteActiveIndex = 0;
 let snapshotPanelOpen = false;
-const mobileLayoutQuery = window.matchMedia("(max-width: 720px)");
+const mobileLayoutQuery = window.matchMedia("(max-width: 980px)");
 let mobileLibraryOpen = false;
 let mobileDetailsOpen = false;
 let mobileCaptureOpen = false;
@@ -416,9 +417,11 @@ function syncActiveProject() {
 function bindEvents() {
   bindUiEvents(els, {
     onResize: () => {
+      const previousWidth = graphRect.width;
       syncResponsiveLayout();
       applyPanelWidths();
       measureGraph();
+      if (previousWidth !== graphRect.width) fitToGraph();
       renderGraph();
     },
     startLeftPanelResize: (event) => startPanelResize(event, "left"),
@@ -534,7 +537,7 @@ function bindEvents() {
       const selected = getSelectedThought();
       if (!selected) return;
       pushHistory();
-      selected.title = els.titleInput.value;
+      selected.title = els.titleInput.value.replace(/[\r\n]+/g, " ");
       touchThought(selected);
       render();
       persistState();
@@ -630,7 +633,18 @@ function bindEvents() {
     onDocumentPointerUp,
     onDocumentPointerDown,
     onKeyDown: (event) => {
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented || event.isComposing) return;
+      if (event.key === "Escape" && (els.sections.open || !els.contextMenu.hidden)) {
+        els.sections.open = false;
+        closeContextMenu();
+        return;
+      }
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && !isTextEditing(event.target)
+        && !commandPaletteOpen && !snapshotPanelOpen && !presentationMode && !noteWorkspaceOpen && els.contextMenu.hidden) {
+        event.preventDefault();
+        startNote(els.newNote);
+        return;
+      }
       if (noteWorkspaceOpen && event.key === "Escape" && !commandPaletteOpen) {
         closeNoteWorkspace();
         return;
@@ -965,6 +979,11 @@ function renameActiveProject() {
 }
 
 function resetProjectSessionState() {
+  stopFocusAnimation();
+  clearPendingGraphTransition();
+  closeContextMenu();
+  els.sections.open = false;
+  els.detailsPanel.parentElement.scrollTop = 0;
   editor.reset();
   lastNoteEdit = 0;
   undoStack = [];
@@ -1090,10 +1109,12 @@ function renderThoughtList() {
       name.textContent = (thought.favorite ? "★ " : "") + thought.title;
       const kind = document.createElement("span");
       kind.className = "thought-kind";
-      kind.textContent = [query || shelf !== "all" ? project : kindName, inbox ? "inbox" : "", thought.tags[0] ? `#${thought.tags[0]}` : ""]
+      kind.textContent = [query || shelf !== "all" ? project : "", inbox ? "Inbox" : ""]
         .filter(Boolean)
         .join(" · ");
-      text.append(name, kind);
+      button.title = [thought.title, kindName, ...thought.tags].join(" · ");
+      text.append(name);
+      if (kind.textContent) text.append(kind);
       button.append(dot, text);
       return button;
     }));
@@ -1117,11 +1138,13 @@ function renderDetails() {
   els.favoriteButton.setAttribute("aria-pressed",String(!!selected.favorite));
   els.favoriteButton.title = selected.favorite ? "Remove from favorites" : "Add to favorites";
   els.favoriteButton.setAttribute("aria-label",els.favoriteButton.title);
+  els.noteTags.textContent = selected.tags.length ? selected.tags.map(tag => "#" + tag).join("  ") : "Add tags";
   els.selectedType.textContent = getKindName(selected.kind);
   const selectedKindColor = getKindDisplayColor(selected.kind);
   els.selectedType.style.background = colorWithAlpha(selectedKindColor, isEinkTheme() ? 0.12 : 0.14);
   els.selectedType.style.color = selectedKindColor;
-  els.titleInput.value = selected.title;
+  if (els.titleInput.value !== selected.title) els.titleInput.value = selected.title;
+  resizeTitle();
   renderKindInspector(selected);
   els.tagInput.value = selected.tags.join(", ");
   editor.load(selected);
@@ -1678,6 +1701,8 @@ function compareThoughtsByTitle(a: Thought, b: Thought) {
 }
 
 function setDetailsTab(tab: DetailsTabId) {
+  els.sections.open = false;
+  els.detailsPanel.parentElement.scrollTop = 0;
   activeDetailsTab = tab;
   renderDetailsTabs();
 }
@@ -1693,6 +1718,7 @@ function renderDetailsTabs() {
     const active = id === activeDetailsTab;
     button.classList.toggle("active", active);
     button.setAttribute("aria-selected", String(active));
+    if (active) els.sectionLabel.textContent = button.textContent;
     button.tabIndex = 0;
     panel.hidden = !active;
   });
@@ -1736,7 +1762,8 @@ function closeNoteWorkspace() {
   if (!noteWorkspaceOpen) return;
   noteWorkspaceOpen = false;
   renderNoteWorkspace();
-  els.openNoteWorkspaceButton.focus({ preventScroll: true });
+  if (activeDetailsTab === "notes" && !presentationMode) editor.focus();
+  else els.openNoteWorkspaceButton.focus({ preventScroll: true });
 }
 
 function renderNoteWorkspace() {
@@ -1819,6 +1846,10 @@ function renderKindSettings() {
   );
 }
 
+function compactMap() {
+  return graphRect.width < 600;
+}
+
 function renderGraph() {
   const depth = els.depthToggle;
   depth.hidden = !isCalmMode() || !getGraphFocusId();
@@ -1853,7 +1884,7 @@ function renderGraph() {
     getKindName,
     getKindColor: getKindDisplayColor,
     isCalmMode,
-    isMobileLayout,
+    isMobileLayout: compactMap,
     isInboxThought,
     svg,
   });
@@ -1865,7 +1896,7 @@ function getNodeBox(id) {
     thought: getThought(id),
     isConnected: Boolean(state.selectedId && getConnectedThoughts(state.selectedId).some((thought) => thought.id === id)),
     depthEffects: isCalmMode(),
-    mobile: isMobileLayout(),
+    mobile: compactMap(),
     isInboxThought,
     getKindName,
   });
@@ -2027,7 +2058,13 @@ function selectThought(id: string | null, options: SelectThoughtOptions = {}) {
   lastNoteEdit = 0;
   clearPendingGraphTransition();
   selectedLinkId = null;
+  if (id !== state.selectedId) {
+    els.detailsPanel.parentElement.scrollTop = 0;
+    els.sections.open = false;
+  }
   if (id && isInboxThought(id)) {
+    stopFocusAnimation();
+    focusPositions = null;
     state.selectedId = id;
     activeDetailsTab = "details";
     openMobileDetails();
@@ -2041,11 +2078,25 @@ function selectThought(id: string | null, options: SelectThoughtOptions = {}) {
     return;
   }
 
-  const fromPositions = getVisualPositions();
+  const fromPositions = new Map(getVisualPositions());
+  const previousFamily = getCalmDepthStyles(getGraphFocusId());
   state.selectedId = id;
   openMobileDetails();
   if (options.center !== false) {
     const toPositions = computeFocusPositions(id);
+    const toView = getFocusView(id, toPositions);
+    if (toView && previousFamily.size) {
+      // Newly visible cards start near their final screen positions.
+      for (const [key] of getCalmDepthStyles(id)) {
+        if (previousFamily.has(key)) continue;
+        const target = toPositions.get(key);
+        if (!target) continue;
+        fromPositions.set(key, {
+          x: (target.x * toView.scale + toView.x - state.view.x) / state.view.scale,
+          y: (target.y * toView.scale + toView.y - state.view.y) / state.view.scale,
+        });
+      }
+    }
     renderThoughtList();
     renderDetails();
     renderStageView();
@@ -2054,7 +2105,7 @@ function selectThought(id: string | null, options: SelectThoughtOptions = {}) {
     animateFocus({
       fromPositions,
       toPositions,
-      toView: getFocusView(id, toPositions),
+      toView,
       save: true,
     });
   } else {
@@ -2092,7 +2143,7 @@ function getFocusView(id, positions = computeFocusPositions(id)) {
   if (!selected) return null;
   const focusIds = getFocusFamilyIds(id);
   if (isCalmMode() && extendedConnections) return getFitView(positions);
-  const paddingX = isMobileLayout() ? 14 : 42;
+  const paddingX = compactMap() ? 14 : 42;
   const paddingY = 105;
   let minX = Infinity;
   let maxX = -Infinity;
@@ -2118,7 +2169,9 @@ function getFocusView(id, positions = computeFocusPositions(id)) {
   maxY += paddingY;
   const width = Math.max(maxX - minX, 1);
   const height = Math.max(maxY - minY, 1);
-  const scale = clamp(Math.min(graphRect.width / width, graphRect.height / height), 0.4, 1.18);
+  const fit = Math.min(graphRect.width / width, graphRect.height / height);
+  // Avoid magnifying the map when moving from a busy note to a quieter one.
+  const scale = clamp(Math.min(fit, Math.max(state.view.scale, 1)), 0.4, 1.18);
   return {
     scale,
     x: -((minX + maxX) / 2) * scale,
@@ -2221,14 +2274,16 @@ function animateCamera({
 }) {
   clearPendingGraphTransition();
   stopFocusAnimation();
+  if (!toView) return;
   const fromView = { ...state.view };
   const start = performance.now();
-  const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 390;
+  const duration = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 235;
 
   focusAnimation = requestAnimationFrame(function tick(now) {
     const progress = clamp((now - start) / duration, 0, 1);
     const eased = easeOutCubic(progress);
-    focusPositions = interpolatePositions(state.thoughts, fromPositions, toPositions, eased);
+    const positionProgress = cameraPositionProgress(fromView.scale, toView.scale, eased);
+    focusPositions = interpolatePositions(state.thoughts, fromPositions, toPositions, positionProgress);
     state.view = {
       x: interpolate(fromView.x, toView.x, eased),
       y: interpolate(fromView.y, toView.y, eased),
@@ -2268,9 +2323,9 @@ function computeFocusPositions(selectedId = state.selectedId) {
   const left = related.filter((_, i) => i % 2 === 0);
   const right = related.filter((_, i) => i % 2 === 1);
   const columnLength = Math.max(left.length, right.length);
-  const verticalGap = Math.max(isMobileLayout() ? 156 : 186, columnLength * 52 + 58);
-  const sideGap = isMobileLayout() ? 38 : 78;
-  const rowGap = isMobileLayout() ? 24 : 34;
+  const verticalGap = Math.max(compactMap() ? 156 : 186, columnLength * 52 + 58);
+  const sideGap = compactMap() ? 38 : 78;
+  const rowGap = compactMap() ? 24 : 34;
   positions.set(selected.id, { x: selected.x, y: selected.y });
 
   arrangeHorizontalThoughtRow(positions, parents, selected.x, selected.y - verticalGap, getNodeBox, { gap: rowGap });
@@ -2296,7 +2351,7 @@ function computeFocusPositions(selectedId = state.selectedId) {
   });
   const showAll = !isCalmMode() || isInboxThought(selected.id);
   resolveThoughtOverlaps(positions, getGraphThoughts().filter(t => showAll || arranged.has(t.id)), getNodeBox, {
-    gap: isMobileLayout() ? 24 : 30,
+    gap: compactMap() ? 24 : 30,
     lockedIds: directIds,
   });
   return positions;
@@ -3047,7 +3102,48 @@ function showCaptureForm(open: boolean) {
   els.captureToggle.setAttribute("aria-expanded", String(open));
 }
 
+function resizeTitle() {
+  const title = els.titleInput;
+  if (!title.clientWidth) return;
+  title.style.height = "auto";
+  title.style.height = title.scrollHeight + "px";
+}
+
 function bindWorkspaceTools() {
+  new ResizeObserver(resizeTitle).observe(els.detailsPanel.parentElement);
+  els.formatNote.onclick = () => editor.focus();
+  els.newNote.onclick = () => startNote(els.newNote);
+  els.newLinked.onclick = () => startNote(els.newLinked);
+  els.noteTags.onclick = () => {
+    setDetailsTab("details");
+    els.tagInput.focus();
+  };
+  els.nodeCreateInput.oninput = refreshExistingMatch;
+  els.nodeCreateNoteInput.oninput = refreshExistingMatch;
+  els.nodeCreateRelationInput.onchange = refreshExistingMatch;
+  els.connectExisting.onclick = () => {
+    const target = getThoughtByTitle(els.nodeCreateInput.value);
+    if (!target || !contextAnchorId || contextAnchorId === target.id) return;
+    if (!hasLinkBetween(contextAnchorId, target.id)) {
+      addLink(contextAnchorId, target.id, els.nodeCreateRelationInput.value as LinkRelation);
+    }
+    closeContextMenu();
+    selectThought(target.id);
+    writeSelected();
+  };
+  els.titleInput.onkeydown = event => {
+    if (event.key !== "Enter" || event.isComposing) return;
+    event.preventDefault();
+    writeSelected();
+  };
+  els.searchInput.addEventListener("keydown", event => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    if (els.searchInput.value) {
+      els.searchInput.value = "";
+      renderThoughtList();
+    } else els.searchInput.blur();
+  });
   for (const side of ["left", "right"] as const) {
     const handle = side === "left" ? els.leftResizeHandle : els.rightResizeHandle;
     handle.addEventListener("keydown", event => {
@@ -3569,7 +3665,7 @@ function getFitView(positions = getVisualPositions()) {
   return calculateFitView(graphThoughts, positions, getNodeBox, {
     width: graphRect.width,
     height: Math.max(1, graphRect.height - 130),
-  }, { padding: isMobileLayout() ? 16 : 42, minScale: 0.35, maxScale: 1.18 });
+  }, { padding: compactMap() ? 16 : 42, minScale: 0.35, maxScale: 1.18 });
 }
 
 function resetView() {
@@ -3784,11 +3880,8 @@ function toggleDetailsPanel() {
 
 function refreshGraphAfterPanelChange() {
   measureGraph();
+  fitToGraph();
   renderGraph();
-  window.setTimeout(() => {
-    measureGraph();
-    renderGraph();
-  }, 300);
 }
 
 function renderPanelState() {
@@ -3849,11 +3942,8 @@ function closeMobilePanels() {
 
 function toggleMobileCapture() {
   if (!isMobileLayout()) return;
-  if (mobileCaptureOpen) {
-    closeMobileCapture();
-  } else {
-    openMobileCapture();
-  }
+  if (mobileCaptureOpen) closeMobileCapture();
+  else startNote(els.mobileCaptureButton);
 }
 
 function openMobileCapture() {
@@ -3875,7 +3965,7 @@ function renderMobileCapture() {
   const showCapture = isMobileLayout() && mobileCaptureOpen;
   els.mobileCaptureForm.hidden = !showCapture;
   els.mobileCaptureButton.classList.toggle("active", showCapture);
-  els.mobileCaptureButton.setAttribute("aria-expanded", String(showCapture));
+  els.mobileCaptureButton.setAttribute("aria-label", showCapture ? "Close quick capture" : "New note");
 }
 
 function onPointerDown(event: PointerEvent) {
@@ -3969,7 +4059,13 @@ function onPointerUp(event: PointerEvent) {
   } else if (pointerMode?.type === "node") {
     const id = pointerMode.id;
     const to = dropTarget(event)?.dataset.id;
-    if (!createHandlePreview) selectThought(id);
+    if (!createHandlePreview) {
+      activeDetailsTab = "notes";
+      if (id === state.selectedId) {
+        openMobileDetails();
+        setDetailsTab("notes");
+      } else selectThought(id);
+    }
     else if (to && to !== id && !hasLinkBetween(id,to)) addLink(id,to,"related");
     clearCreateHandlePreview();
   } else if (pointerMode?.type === "create-handle") {
@@ -4107,6 +4203,36 @@ function clearCreateHandlePreview() {
   renderGraph();
 }
 
+function startNote(button: HTMLElement) {
+  contextAnchorId = state.selectedId;
+  const bounds = button.getBoundingClientRect();
+  const x = bounds.width ? bounds.left : (window.innerWidth - 320) / 2;
+  const y = bounds.width ? bounds.bottom + 6 : window.innerHeight / 4;
+  openNodeContextMenu(x, y, "related");
+}
+
+function refreshExistingMatch() {
+  const anchor = getThought(contextAnchorId);
+  const linked = anchor && els.nodeCreateRelationInput.value !== "inbox";
+  els.createLabel.textContent = linked ? "New note linked to “" + anchor.title + "”" : "New inbox note";
+  const match = getThoughtByTitle(els.nodeCreateInput.value);
+  els.connectExisting.hidden = !linked || !match || match.id === contextAnchorId || !!els.nodeCreateNoteInput.value.trim();
+  if (!els.connectExisting.hidden && els.contextMenu.getBoundingClientRect().bottom > window.innerHeight - 12) {
+    els.contextMenu.style.top = Math.max(12, window.innerHeight - els.contextMenu.offsetHeight - 12) + "px";
+  }
+  if (!els.connectExisting.hidden) {
+    els.connectExisting.textContent = hasLinkBetween(contextAnchorId, match.id)
+      ? "Open existing note" : "Link existing note instead";
+  }
+}
+
+function writeSelected() {
+  if (detailsHidden && !isMobileLayout()) toggleDetailsPanel();
+  setDetailsTab("notes");
+  openMobileDetails();
+  editor.focus();
+}
+
 function openNodeContextMenu(clientX, clientY, relation: LinkRelation = "parent-of", createPosition: Point | null = null) {
   contextLinkId = null;
   pendingNodeCreatePosition = createPosition;
@@ -4115,9 +4241,15 @@ function openNodeContextMenu(clientX, clientY, relation: LinkRelation = "parent-
   els.contextMenu.hidden = false;
   els.nodeCreateInput.value = "";
   els.nodeCreateNoteInput.value = "";
-  els.nodeCreateRelationInput.value = relation;
+  els.nodeCreateRelationInput.value = contextAnchorId ? relation : "inbox";
+  els.nodeCreateRelationInput.disabled = !contextAnchorId;
+  els.initialNote.open = false;
+  els.initialNote.ontoggle = () => {
+    if (!els.contextMenu.hidden && !els.nodeCreateForm.hidden) positionContextMenu(clientX, clientY);
+  };
+  refreshExistingMatch();
   positionContextMenu(clientX, clientY);
-  requestAnimationFrame(() => els.nodeCreateInput.focus());
+  els.nodeCreateInput.focus({preventScroll:true});
 }
 
 function openLinkContextMenu(linkId, clientX, clientY) {
@@ -4159,12 +4291,20 @@ function closeContextMenu() {
 function onNodeCreateSubmit(event) {
   event.preventDefault();
   const title = els.nodeCreateInput.value.trim();
-  if (!title || !contextAnchorId) return;
-  addThought(title, contextAnchorId, els.nodeCreateRelationInput.value as LinkRelation, {
-    note: els.nodeCreateNoteInput.value,
-    position: pendingNodeCreatePosition,
-  });
+  if (!title) return;
+  const relation = els.nodeCreateRelationInput.value;
+  const parent = relation === "inbox" ? null : contextAnchorId;
+  const position = pendingNodeCreatePosition;
   closeContextMenu();
+  shelf = "all";
+  showInboxOnly = false;
+  els.searchInput.value = "";
+  els.tagFilterInput.value = "";
+  activeDetailsTab = "notes";
+  addThought(title, parent, parent ? relation as LinkRelation : "related", {
+    note: els.nodeCreateNoteInput.value, position,
+  });
+  writeSelected();
 }
 
 function renderLinkEditForm(link = getLink(contextLinkId)) {
@@ -4282,6 +4422,7 @@ function retargetContextLink() {
 }
 
 function onDocumentPointerDown(event) {
+  if (!els.sections.contains(event.target)) els.sections.open = false;
   if (!els.contextMenu.hidden && !els.contextMenu.contains(event.target)) {
     closeContextMenu();
   }

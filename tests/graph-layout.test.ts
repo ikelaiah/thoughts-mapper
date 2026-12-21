@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { calculateFitView, getNodeBox, getTrimmedLinkEndpoints, resolveThoughtOverlaps, routeCurve } from "../src/graph-layout";
+import { cameraPositionProgress, calculateFitView, getNodeBox, getTrimmedLinkEndpoints, resolveThoughtOverlaps, routeCurve } from "../src/graph-layout";
 import type { NodeBox, PositionMap, Thought } from "../src/types";
 
 const box: NodeBox = {
@@ -176,5 +176,20 @@ describe("routeCurve", () => {
   it("keeps a short floating segment in a narrow gap", () => {
     expect(routeCurve(origin, { x: 140, y: 0 }, box, box, true, { ...settings, lineEndpoint: "floating" }))
       .toBe("M 64 0 L 76 0");
+  });
+});
+
+describe("animated map navigation", () => {
+  it("keeps stationary screen positions steady when the focus moves while zooming", () => {
+    for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+      const progress = cameraPositionProgress(0.5, 1.5, t);
+      const x = -400 + 600 * progress;
+      const pan = 250 - 500 * t;
+      expect(x * (0.5 + t) + pan).toBeCloseTo(50);
+    }
+  });
+
+  it("moves linearly at a fixed zoom", () => {
+    expect(cameraPositionProgress(0.8, 0.8, 0.6)).toBeCloseTo(0.6);
   });
 });

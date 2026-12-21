@@ -206,6 +206,14 @@ export type AppElements = {
   bundleButton: HTMLButtonElement;
   markdownFilesInput: HTMLInputElement;
   recoveryList: HTMLElement;
+  newNote: HTMLButtonElement;
+  sections: HTMLDetailsElement;
+  sectionLabel: HTMLElement;
+  noteTags: HTMLButtonElement;
+  createLabel: HTMLElement;
+  connectExisting: HTMLButtonElement;
+  initialNote: HTMLDetailsElement;
+  newLinked: HTMLButtonElement;
   searchInput: HTMLInputElement;
   quickCaptureForm: HTMLFormElement;
   quickCaptureInput: HTMLInputElement;
@@ -290,7 +298,8 @@ export type AppElements = {
   detailsTabPanelSources: HTMLElement;
   selectedType: HTMLElement;
   deleteButton: HTMLButtonElement;
-  titleInput: HTMLInputElement;
+  titleInput: HTMLTextAreaElement;
+  formatNote: HTMLButtonElement;
   kindInput: HTMLSelectElement;
   kindDefaultButton: HTMLButtonElement;
   tagInput: HTMLInputElement;

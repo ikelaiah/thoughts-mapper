@@ -236,6 +236,13 @@ function trimPointToBox(
   };
 }
 
+// Interpolate in screen space. With changing zoom, linear world coordinates
+// would make even a stationary card drift across the canvas between frames.
+export function cameraPositionProgress(startScale: number, endScale: number, progress: number) {
+  const scale = interpolate(startScale, endScale, progress);
+  return scale > 0 ? progress * endScale / scale : progress;
+}
+
 export function interpolatePositions(thoughts: Thought[], fromPositions: PositionMap, toPositions: PositionMap, progress: number): PositionMap {
   const positions: PositionMap = new Map();
   thoughts.forEach((thought) => {

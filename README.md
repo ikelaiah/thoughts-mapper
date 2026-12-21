@@ -1,16 +1,16 @@
 # Thoughts Mapper
 
-![Version](https://img.shields.io/badge/version-0.9.0-4c7fb8)
+![Version](https://img.shields.io/badge/version-0.9.1-4c7fb8)
 ![Status](https://img.shields.io/badge/status-MVP-2f8f83)
 ![Storage](https://img.shields.io/badge/storage-local--first-206b62)
 ![Stack](https://img.shields.io/badge/stack-TypeScript%20%2B%20Vite-d49436)
 ![Build](https://img.shields.io/badge/build-vite-8067b3)
 
-**Version:** `0.9.0`
+**Version:** `0.9.1`
 
 **A calm, visual second brain for people who want connections without complexity.**
 
-Thoughts Mapper is a private, local-first thinking inbox that helps you place ideas deliberately, review loose thoughts, and navigate knowledge one focused neighborhood at a time.
+Thoughts Mapper is a private, local-first thinking inbox that helps you place ideas deliberately, review loose thoughts, and trace connections between notes.
 
 ## 🚀 Quick Start
 
@@ -29,15 +29,15 @@ Then open the local URL printed by Vite. Your data is saved in this browser usin
 2. Choose **New note**, type a title and press Enter to write. The new note links to the selected one by default. Choose **Inbox** to keep it separate, or use Ctrl/Cmd+K for quick capture.
 3. Click a title to rename it. Press Enter to move into the note. Click the tags to edit them, or use the **Notes** menu for Details, Links and Sources.
 4. Choose **Manage** next to Linked notes and use **Connect to...** to search for another thought, then choose whether it sits above, below, or beside the selected thought.
-5. Click any thought in the graph or library to smoothly refocus the map.
+5. Click a thought in the map or library to highlight it and open its note.
 
-The visual graph keeps the selected thought central. Thoughts that frame it sit above, thoughts that flow from it sit below, and lateral connections stay nearby so the local context is easy to read.
+The map keeps connected notes in place while you follow a path. Parent notes sit above their children, with related notes beside them.
 
 ## First Map Guide
 
 **Capture first.** Use the quick capture field for loose thoughts. If a thought is not connected yet, it waits in the inbox until you place it.
 
-**Select to focus.** Click a thought in the graph or library to bring its nearby connections into view. The map stays centered on what you are thinking about now.
+**Follow a path.** Select a note to highlight its immediate links. The rest of the connected group stays visible. Use the arrows above your note to retrace your steps.
 
 **Connect by position.** In the right panel, use **Connect to...** and search by title. Choose:
 
@@ -102,14 +102,14 @@ Custom presentation sequences are not currently supported. A future presentation
 
 The UI is designed to make the graph feel stable instead of jumpy:
 
-- Selecting a thought smoothly pans and zooms to its local neighborhood
+- Selecting a visible thought in Connected view keeps your zoom and pan in place
 - New and reconnected lines draw from source to target
 - Removed connections fade out before the layout settles
 - Disconnected nodes briefly dim so the change is understandable
 - Type colors appear beside the labels on the cards
 - Type labels stay quiet and appear mainly when selected, connected, previewed, or zoomed in
 
-Calm mode starts with direct connections. Use the layers button beside the zoom controls to include more distant thoughts. Solid lines indicate hierarchy and dashed lines indicate related thoughts. Use **Fit map** to frame the visible cards. Drag either panel divider or focus it and press the arrow keys to resize it.
+Calm mode starts in **Connected** view. Follow a troubleshooting path through any number of links while the cards stay in place. The selected note and its direct connections stand out. Use **Fit map** for an overview or **Center thought** to center the selection at your current zoom. Click **Connected** beside the zoom controls to switch to **Direct** for just the immediate neighbors. The choice is saved per project. Turn off Calm mode in Settings to show separate groups together. Solid lines indicate hierarchy and dashed lines indicate related thoughts. Drag either panel divider or focus it and press the arrow keys to resize it.
 
 Use **Settings** to adjust the following options.
 

@@ -1,5 +1,5 @@
 import { NODE_CREATE_HANDLE_GAP } from "./constants";
-import { getCurvePath, getTrimmedLinkEndpoints, routeCurve } from "./graph-layout";
+import { type CardBounds, bypassCard, getCurvePath, getTrimmedLinkEndpoints, routeCurve } from "./graph-layout";
 import type { AppElements, CreateHandlePreview, GraphDepthStyle, GraphEffects, Link, NodeBox, PositionMap, ProjectState, SvgAttrs, Thought } from "./types";
 
 type RenderItem = {
@@ -187,6 +187,14 @@ export function renderGraphView(ctx: GraphRenderContext): void {
     })),
   ];
 
+  const visibleThoughts = getGraphRenderThoughts().filter(t => !shouldHideThought(t.id));
+  const bounds = new Map(visibleThoughts.map(t => {
+    const {x,y} = positions.get(t.id) || t;
+    const {width,height} = getStyledNodeBox(t.id);
+    return [t.id, {x,y,width,height}];
+  }));
+  const cards = [...bounds.values()];
+  const routes: CardBounds[] = [];
   const linkElements = linkRenderItems
     .map(({ link, effect, visualId }): RenderItem | null => {
       const from = getGraphRenderThought(link.from);
@@ -204,8 +212,12 @@ export function renderGraphView(ctx: GraphRenderContext): void {
       const fromNodeBox = getStyledNodeBox(link.from);
       const toNodeBox = getStyledNodeBox(link.to);
       const endpoints = getTrimmedLinkEndpoints(fromPos, toPos, fromNodeBox, toNodeBox, state.settings);
+      const detour = state.settings.connectionType === "curve" && !isLeaving && bounds.has(from.id) && bounds.has(to.id)
+        ? bypassCard(bounds.get(from.id), bounds.get(to.id), cards, state.settings.lineEndpoint === "floating" ? 10 : 0, routes)
+        : null;
+      if (detour) routes.push(detour.track);
       const path = state.settings.connectionType === "curve"
-        ? routeCurve(fromPos, toPos, fromNodeBox, toNodeBox, link.type === "related", state.settings)
+        ? detour?.path ?? routeCurve(fromPos, toPos, fromNodeBox, toNodeBox, link.type === "related", state.settings)
         : null;
       const thickness = state.settings.lineThickness + (isActiveLink || isPreviewLink || isSelectedLink ? 0.8 : 0);
       const linkDepthStyle = getLinkDepthStyle(link.from, link.to);
@@ -272,8 +284,8 @@ export function renderGraphView(ctx: GraphRenderContext): void {
           "text",
           {
             class: `relation-label${isActiveLink || isSelectedLink ? " active" : ""}`,
-            x: (fromPos.x + toPos.x) / 2,
-            y: (fromPos.y + toPos.y) / 2 - 8,
+            x: detour?.label.x ?? (fromPos.x + toPos.x) / 2,
+            y: (detour?.label.y ?? (fromPos.y + toPos.y) / 2) - 8,
           },
           link.name,
         );
@@ -317,9 +329,8 @@ export function renderGraphView(ctx: GraphRenderContext): void {
   }
   els.linksLayer.replaceChildren(...linkElements);
 
-  const nodeElements = getGraphRenderThoughts()
+  const nodeElements = visibleThoughts
     .map((thought): RenderItem | null => {
-      if (shouldHideThought(thought.id)) return null;
       const thoughtEffect = graphEffects.dimThoughts.get(thought.id);
       const position = thoughtEffect?.position || positions.get(thought.id) || thought;
       const isActive = thought.id === graphFocusId;
@@ -348,7 +359,7 @@ export function renderGraphView(ctx: GraphRenderContext): void {
       const nodeHeight = box.baseHeight;
       const nodeHitWidth = box.hitBaseWidth;
       const nodeHitHeight = box.hitBaseHeight;
-      const showKindLabel = isActive || isConnected || isPreview || isPreviewRelated || state.view.scale >= 1.2;
+      const showKindLabel = !!depthStyle || isActive || isConnected || isPreview || isPreviewRelated || state.view.scale >= 1.2;
       const nodeRadius = 13;
       const titleLines = cardTitle(thought.title || "Untitled", nodeWidth - 16, isActive || isMobileLayout() ? 17 : 16);
       const kindText = isInboxThought(thought.id) ? "Inbox" : getKindName(thought.kind);

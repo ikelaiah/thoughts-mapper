@@ -219,3 +219,29 @@ function isThought(thought: Thought | null): thought is Thought {
 function isConnection(connection: GraphConnection | null): connection is GraphConnection {
   return Boolean(connection);
 }
+
+// Navigation follows both ends of a relationship, including parent links.
+// A cycle or multiple paths to the same note must not repeat a branch.
+export function connectionDistances(start: string, links: Link[], directOnly = false) {
+  const adjacent = new Map<string, string[]>();
+  function connect(from: string, to: string) {
+    if (!adjacent.has(from)) adjacent.set(from, []);
+    adjacent.get(from).push(to);
+  }
+  for (const {from, to} of links) {
+    connect(from, to);
+    connect(to, from);
+  }
+  const distances = new Map([[start, 0]]);
+  const queue = [start];
+  for (let i = 0; i < queue.length; i++) {
+    const id = queue[i];
+    if (directOnly && i > 0) break;
+    for (const next of adjacent.get(id) || []) {
+      if (distances.has(next)) continue;
+      distances.set(next, distances.get(id) + 1);
+      queue.push(next);
+    }
+  }
+  return distances;
+}

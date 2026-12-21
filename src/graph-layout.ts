@@ -411,3 +411,64 @@ function trimLabel(label: string, length: number): string {
 function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
+
+// Preserve the user's zoom and pan while following a chain of notes.
+// Only move the camera far enough to reveal an off-screen selection.
+export function revealCard(view: ViewState, point: Point, box: NodeBox, viewport: { width: number; height: number }): ViewState {
+  const pan = (offset: number, position: number, size: number, extent: number, margin: number) => {
+    const screen = offset + position * view.scale;
+    const limit = Math.max(0, (extent - size * view.scale) / 2 - margin);
+    return offset + (clamp(screen, -limit, limit) - screen);
+  };
+  return {
+    scale: view.scale,
+    x: pan(view.x, point.x, box.width, viewport.width, 12),
+    y: pan(view.y, point.y, box.height, viewport.height, 78),
+  };
+}
+
+export type CardBounds = Point & { width: number; height: number };
+
+// A line through an intervening card looks like two links. Route aligned
+// endpoints along a clear side of the row or column when one is available.
+export function bypassCard(a: CardBounds, b: CardBounds, cards: CardBounds[], gap: number, routes: CardBounds[] = []) {
+  const vertical = Math.abs(a.x - b.x) < 20;
+  if (!vertical && Math.abs(a.y - b.y) >= 20) return null;
+  const axis = vertical ? "y" : "x";
+  const cross = vertical ? "x" : "y";
+  const size = vertical ? "width" : "height";
+  const length = vertical ? "height" : "width";
+  const [start, end] = a[axis] < b[axis] ? [a,b] : [b,a];
+  if (end[axis] - start[axis] < (start[length] + end[length]) / 2 + 65) return null;
+  const middle = (a[cross] + b[cross]) / 2;
+  const blocked = cards.filter(card => card !== a && card !== b &&
+    card[axis] > start[axis] && card[axis] < end[axis] &&
+    Math.abs(card[cross] - middle) < card[size] / 2 + 4);
+  if (!blocked.length) return null;
+
+  const point = (x: number, y: number) => vertical ? { x, y } : { x:y, y:x };
+  const pair = (x: number, y: number) => {
+    const p = point(x, y);
+    return p.x + " " + p.y;
+  };
+  for (const side of [1,-1]) {
+    const edge = (card: CardBounds) => card[cross] + side * card[size] / 2;
+    const lane = side * Math.max(...[a,b,...blocked].map(card => side * edge(card))) + side * 28;
+    const occupied = cards.concat(routes).some(card => card !== a && card !== b &&
+      card[axis] + card[length]/2 >= start[axis] && card[axis] - card[length]/2 <= end[axis] &&
+      Math.abs(card[cross] - lane) < card[size]/2 + 4);
+    if (occupied) continue;
+    const top = start[axis], bottom = end[axis];
+    const bend = lane - side * 14;
+    const path = [
+      "M",pair(edge(start) + side * gap,top),
+      "L",pair(bend,top),"Q",pair(lane,top),pair(lane,top + 14),
+      "L",pair(lane,bottom - 14),"Q",pair(lane,bottom),pair(bend,bottom),
+      "L",pair(edge(end) + side * gap,bottom),
+    ].join(" ");
+    const label = point(lane, (top + bottom)/2);
+    const track = { ...label, width: vertical ? 12 : bottom - top, height: vertical ? bottom - top : 12 };
+    return { path, label, track };
+  }
+  return null;
+}

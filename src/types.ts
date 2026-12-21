@@ -47,6 +47,7 @@ export type MapSettings = {
   theme: string;
   background: string;
   calmMode: boolean;
+  directOnly?: boolean;
   lineThickness: number;
   connectionType: "straight" | "curve";
   lineEndpoint: "floating" | "touching";

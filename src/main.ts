@@ -10,10 +10,11 @@ import {
   interpolate,
   interpolatePositions,
   cameraPositionProgress,
+  revealCard,
   resolveThoughtOverlaps,
 } from "./graph-layout";
 import { createProject, sanitizeAppData, sanitizeState } from "./app-data";
-import { createGraphQueries, uniqueThoughts } from "./graph-queries";
+import { connectionDistances, createGraphQueries, uniqueThoughts } from "./graph-queries";
 import { renderGraphView } from "./graph-render";
 import {
   jsonCanvasToState,
@@ -174,13 +175,6 @@ const graphEffects: GraphEffects = {
   leavingLinks: [] as LinkRenderEffect[],
   dimThoughts: new Map<string, ThoughtRenderEffect>(),
 };
-const CALM_DEPTH_STYLES: GraphDepthStyle[] = [
-  { level: 1, scale: 1, opacity: 1 },
-  { level: 2, scale: 0.9, opacity: 0.68 },
-  { level: 3, scale: 0.8, opacity: 0.58 },
-  { level: 4, scale: 0.7, opacity: 0.5 },
-  { level: 5, scale: 0.6, opacity: 0.44 },
-];
 let contextAnchorId: string | null = null;
 let pendingNodeCreatePosition: Point | null = null;
 let contextLinkId: string | null = null;
@@ -192,7 +186,9 @@ let redoStack: string[] = [];
 let showInboxOnly = false;
 let sidebarHidden = false;
 let detailsHidden = false;
-let extendedConnections = false;
+// Keep the layout anchored while the reader explores the same connected map.
+let layoutAnchor: string | null = null;
+
 let newProjectPanelOpen = false;
 let moreMenuOpen = false;
 let inboxReviewOpen = false;
@@ -354,7 +350,7 @@ async function init() {
   bindLibrary();
   syncResponsiveLayout();
   render();
-  requestAnimationFrame(fitToGraph);
+  requestAnimationFrame(() => fitToGraph());
 }
 
 function persistState() {
@@ -471,7 +467,7 @@ function bindEvents() {
       redo();
       closeMoreMenu();
     },
-    fitToGraph,
+    fitToGraph: () => fitToGraph(true),
     centerAndCloseMoreMenu: () => {
       centerSelected();
       closeMoreMenu();
@@ -492,6 +488,7 @@ function bindEvents() {
     onCalmModeChange: () => {
       pushHistory();
       state.settings.calmMode = els.calmModeInput.checked;
+      layoutAnchor = null;
       applySettings();
       renderGraph();
       persistState();
@@ -938,7 +935,7 @@ function switchProject(targetId?: string) {
   resetProjectSessionState();
   if (typeof targetId === "string") state.selectedId = targetId;
   render();
-  requestAnimationFrame(fitToGraph);
+  requestAnimationFrame(() => fitToGraph());
   persistState();
   setStatus("Project switched");
 }
@@ -958,7 +955,7 @@ function createProjectFromSelectedTemplate() {
   newProjectPanelOpen = false;
   resetProjectSessionState();
   render();
-  requestAnimationFrame(fitToGraph);
+  requestAnimationFrame(() => fitToGraph());
   persistState();
   els.manageProject.open = false;
   setStatus("Project created");
@@ -979,6 +976,7 @@ function renameActiveProject() {
 }
 
 function resetProjectSessionState() {
+  layoutAnchor = null;
   stopFocusAnimation();
   clearPendingGraphTransition();
   closeContextMenu();
@@ -1853,9 +1851,11 @@ function compactMap() {
 function renderGraph() {
   const depth = els.depthToggle;
   depth.hidden = !isCalmMode() || !getGraphFocusId();
-  depth.setAttribute("aria-pressed", String(extendedConnections));
-  depth.title = extendedConnections ? "Show direct connections only" : "Show extended connections";
-  depth.setAttribute("aria-label", depth.title);
+  const connected = connectedView();
+  depth.setAttribute("aria-pressed", String(connected));
+  depth.textContent = connected ? "Connected" : "Direct";
+  depth.title = connected ? "Show direct connections only" : "Show all connected notes";
+  depth.setAttribute("aria-label", depth.textContent + " view. " + depth.title);
   const zoomPercent = Math.round(state.view.scale * 100);
   const zoomLabel = `Zoom ${zoomPercent}%`;
   els.zoomFactor.value = `${zoomPercent}%`;
@@ -1892,9 +1892,9 @@ function renderGraph() {
 function getNodeBox(id) {
   return calculateNodeBox({
     id,
-    selectedId: state.selectedId,
+    selectedId: connectedView() ? null : state.selectedId,
     thought: getThought(id),
-    isConnected: Boolean(state.selectedId && getConnectedThoughts(state.selectedId).some((thought) => thought.id === id)),
+    isConnected: connectedView() || Boolean(state.selectedId && getConnectedThoughts(state.selectedId).some((thought) => thought.id === id)),
     depthEffects: isCalmMode(),
     mobile: compactMap(),
     isInboxThought,
@@ -2056,6 +2056,7 @@ function deleteSelectedThought() {
 
 function selectThought(id: string | null, options: SelectThoughtOptions = {}) {
   lastNoteEdit = 0;
+  const wasTransitioning = pendingGraphTransition !== null;
   clearPendingGraphTransition();
   selectedLinkId = null;
   if (id !== state.selectedId) {
@@ -2083,8 +2084,11 @@ function selectThought(id: string | null, options: SelectThoughtOptions = {}) {
   state.selectedId = id;
   openMobileDetails();
   if (options.center !== false) {
-    const toPositions = computeFocusPositions(id);
-    const toView = getFocusView(id, toPositions);
+    const sameMap = connectedView() && previousFamily.has(id) && focusPositions?.has(id);
+    const toPositions = sameMap && !focusAnimation && !wasTransitioning ? focusPositions : computeFocusPositions(id);
+    const toView = sameMap
+      ? revealCard(state.view, toPositions.get(id), getNodeBox(id), graphRect)
+      : getFocusView(id, toPositions);
     if (toView && previousFamily.size) {
       // Newly visible cards start near their final screen positions.
       for (const [key] of getCalmDepthStyles(id)) {
@@ -2102,6 +2106,11 @@ function selectThought(id: string | null, options: SelectThoughtOptions = {}) {
     renderStageView();
     renderOutline();
     renderNoteWorkspace();
+    if (toPositions === focusPositions && toView.x === state.view.x && toView.y === state.view.y) {
+      renderGraph();
+      persistState();
+      return;
+    }
     animateFocus({
       fromPositions,
       toPositions,
@@ -2118,7 +2127,10 @@ function selectThought(id: string | null, options: SelectThoughtOptions = {}) {
 
 function centerSelected(options: CenterOptions = {}) {
   const toPositions = computeFocusPositions(state.selectedId);
-  const toView = getFocusView(state.selectedId, toPositions);
+  const target = toPositions.get(state.selectedId);
+  const toView = connectedView() && target
+    ? { x: -target.x * state.view.scale, y: -target.y * state.view.scale, scale: state.view.scale }
+    : getFocusView(state.selectedId, toPositions);
   if (!toView) return;
   animateCamera({
     fromPositions: getVisualPositions(),
@@ -2142,7 +2154,7 @@ function getFocusView(id, positions = computeFocusPositions(id)) {
   const selected = getThought(id);
   if (!selected) return null;
   const focusIds = getFocusFamilyIds(id);
-  if (isCalmMode() && extendedConnections) return getFitView(positions);
+  if (connectedView()) return getFitView(positions);
   const paddingX = compactMap() ? 14 : 42;
   const paddingY = 105;
   let minX = Infinity;
@@ -2311,6 +2323,12 @@ function stopFocusAnimation() {
 }
 
 function computeFocusPositions(selectedId = state.selectedId) {
+  if (connectedView() && selectedId && !isInboxThought(selectedId)) {
+    if (!layoutAnchor || !connectionDistances(selectedId, state.links).has(layoutAnchor)) {
+      layoutAnchor = selectedId;
+    }
+    selectedId = layoutAnchor;
+  }
   const positions = new Map(state.thoughts.map((thought) => [thought.id, { x: thought.x, y: thought.y }]));
   const selected = getThought(selectedId);
   if (!selected) return positions;
@@ -2339,7 +2357,7 @@ function computeFocusPositions(selectedId = state.selectedId) {
   });
   arrangeHorizontalThoughtRow(positions, children, selected.x, selected.y + verticalGap, getNodeBox, { gap: rowGap });
 
-  if (isCalmMode() && !extendedConnections && !isInboxThought(selected.id)) return positions;
+  if (isCalmMode() && state.settings.directOnly && !isInboxThought(selected.id)) return positions;
 
   // Place each branch relative to its own anchor before resolving collisions.
   const arranged = new Set(directIds);
@@ -2464,42 +2482,11 @@ function getCalmDepthStyles(id: string | null): Map<string, GraphDepthStyle> {
   const styles = new Map<string, GraphDepthStyle>();
   if (!isCalmMode() || !id || isInboxThought(id)) return styles;
 
-  if (!extendedConnections) {
-    for (const key of getDirectFocusFamilyIds(id)) styles.set(key, getCalmDepthStyle(1));
-    return styles;
+  for (const [key, distance] of connectionDistances(id, state.links, state.settings.directOnly)) {
+    // Emphasize direct links without making remote causes illegible.
+    styles.set(key, { level: Math.max(1, distance), scale: 1, opacity: distance <= 1 ? 1 : 0.92 });
   }
-  const graphIds = new Set(getGraphThoughts().map((thought) => thought.id));
-  if (!graphIds.has(id)) return styles;
-
-  const neighbours = new Map<string, string[]>();
-  graphIds.forEach((thoughtId) => neighbours.set(thoughtId, []));
-  state.links.forEach((link) => {
-    if (!graphIds.has(link.from) || !graphIds.has(link.to)) return;
-    neighbours.get(link.from)?.push(link.to);
-    neighbours.get(link.to)?.push(link.from);
-  });
-
-  const distances = new Map<string, number>([[id, 0]]);
-  const queue = [id];
-  for (let index = 0; index < queue.length; index += 1) {
-    const currentId = queue[index];
-    const currentDistance = distances.get(currentId) ?? 0;
-    neighbours.get(currentId)?.forEach((nextId) => {
-      if (distances.has(nextId)) return;
-      distances.set(nextId, currentDistance + 1);
-      queue.push(nextId);
-    });
-  }
-
-  distances.forEach((distance, thoughtId) => {
-    styles.set(thoughtId, getCalmDepthStyle(distance));
-  });
   return styles;
-}
-
-function getCalmDepthStyle(distance: number): GraphDepthStyle {
-  const level = distance <= 1 ? 1 : Math.min(distance, CALM_DEPTH_STYLES.length);
-  return CALM_DEPTH_STYLES[level - 1] || CALM_DEPTH_STYLES[CALM_DEPTH_STYLES.length - 1];
 }
 
 function getDirectFocusFamilyIds(id) {
@@ -2541,6 +2528,10 @@ function getPreviewFamilyIds(id) {
   return uniqueThoughts([getThought(id), ...getParentThoughts(id), ...getChildThoughts(id), ...getRelatedThoughts(id)])
     .filter(Boolean)
     .map((thought) => thought.id);
+}
+
+function connectedView() {
+  return isCalmMode() && !state.settings.directOnly;
 }
 
 function isCalmMode() {
@@ -3173,7 +3164,9 @@ function bindWorkspaceTools() {
     els.linkTargetInput.focus();
   };
   els.depthToggle.onclick = () => {
-    extendedConnections = !extendedConnections;
+    state.settings.directOnly = !state.settings.directOnly;
+    layoutAnchor = null;
+    persistState();
     fitToGraph();
   };
   els.zoomIn.onclick = () => zoomMap(1.1, 0, 0);
@@ -3647,9 +3640,9 @@ function isTextEditing(target) {
   return ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName) || target?.isContentEditable;
 }
 
-function fitToGraph() {
+function fitToGraph(overview = false) {
   const toPositions = computeFocusPositions(state.selectedId);
-  const toView = getFitView(toPositions);
+  const toView = getFitView(toPositions, overview);
   if (!toView) return;
   animateCamera({
     fromPositions: getVisualPositions(),
@@ -3659,13 +3652,20 @@ function fitToGraph() {
   });
 }
 
-function getFitView(positions = getVisualPositions()) {
+function getFitView(positions = getVisualPositions(), overview = false) {
   const visible = getCalmDepthStyles(getGraphFocusId());
   const graphThoughts = getGraphThoughts().filter(t => !visible.size || visible.has(t.id));
-  return calculateFitView(graphThoughts, positions, getNodeBox, {
+  const fit = calculateFitView(graphThoughts, positions, getNodeBox, {
     width: graphRect.width,
-    height: Math.max(1, graphRect.height - 130),
-  }, { padding: compactMap() ? 16 : 42, minScale: 0.35, maxScale: 1.18 });
+    height: Math.max(1, graphRect.height - 168),
+  }, { padding: compactMap() ? 16 : 42, minScale: overview ? 0.01 : 0.35, maxScale: 1.18 });
+  const selected = positions.get(state.selectedId);
+  if (!overview && connectedView() && visible.size && selected && fit && fit.scale < 0.75) {
+    // A large connected map may be much wider than the screen. Start at
+    // reading size and let the explicit Fit command show the entire map.
+    return { x: -selected.x * 0.85, y: -selected.y * 0.85, scale: 0.85 };
+  }
+  return fit;
 }
 
 function resetView() {
@@ -3749,7 +3749,7 @@ function renderRecovery() {
       resetProjectSessionState();
       closeSnapshotPanel();
       render();
-      requestAnimationFrame(fitToGraph);
+      requestAnimationFrame(() => fitToGraph());
       persistState();
     };
     row.append(label,download,restore);
@@ -3825,7 +3825,7 @@ function restoreSnapshot(snapshotId: string) {
   syncActiveProject();
   resetProjectSessionState();
   render();
-  requestAnimationFrame(fitToGraph);
+  requestAnimationFrame(() => fitToGraph());
   persistState();
   setStatus("Snapshot restored");
 }
@@ -4454,7 +4454,7 @@ function zoomMap(factor: number, sx: number, sy: number) {
     focusPositions = computeFocusPositions();
   }
   const previous = state.view.scale;
-  const next = clamp(previous * factor, 0.35, 2.1);
+  const next = clamp(previous * factor, Math.min(0.35, previous), 2.1);
   const worldX = (sx - state.view.x) / previous;
   const worldY = (sy - state.view.y) / previous;
   state.view.scale = next;
@@ -4675,7 +4675,7 @@ function importMap(event) {
       }
       resetProjectSessionState();
       render();
-      requestAnimationFrame(fitToGraph);
+      requestAnimationFrame(() => fitToGraph());
       persistState();
       setStatus("JSON imported");
     } catch {
@@ -4709,7 +4709,7 @@ async function importMarkdown(event: Event) {
     shelf = "all";
     resetProjectSessionState();
     render();
-    requestAnimationFrame(fitToGraph);
+    requestAnimationFrame(() => fitToGraph());
     persistState();
     setStatus("Markdown imported");
   } catch {
@@ -4739,7 +4739,7 @@ async function importOpml(event: Event) {
     syncActiveProject();
     resetProjectSessionState();
     render();
-    requestAnimationFrame(fitToGraph);
+    requestAnimationFrame(() => fitToGraph());
     persistState();
     setStatus("OPML imported");
   } catch {
@@ -4767,7 +4767,7 @@ async function importJsonCanvas(event: Event) {
     syncActiveProject();
     resetProjectSessionState();
     render();
-    requestAnimationFrame(fitToGraph);
+    requestAnimationFrame(() => fitToGraph());
     persistState();
     setStatus("JSON Canvas imported");
   } catch {

@@ -3911,7 +3911,8 @@ input::placeholder, textarea::placeholder { color: var(--muted); }
   .right-panel { padding-top: 12px; }
   .details-tabs { height: 48px; }
 }
-#depthToggle { margin-right: 4px; }
+#depthToggle { margin-right: 4px; width: auto; padding: 0 10px; font-size: 13px; font-weight: 600; }
+@media (max-width: 370px) { .zoom-tools {left: 5px; gap: 0; padding: 3px} .zoom-tools button, #fitButton {width: 29px; min-width: 29px} #depthToggle {padding:0 4px} }
 #depthToggle[aria-pressed="true"] { color: var(--accent-strong); background: var(--badge-bg); }
 .app-shell.sidebar-hidden #settingsMenuButton { display: block; }
 .thought-list { color: var(--muted); font-size: 14px; }

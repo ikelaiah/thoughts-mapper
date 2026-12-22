@@ -32,6 +32,15 @@ describe("following connected notes", () => {
     expect(revealCard(view, {x: 300,y: 0}, card, area)).toEqual({...view, x: -252});
   });
 
+  it("keeps the selection below the open-note controls while browsing", () => {
+    const card = {width: 120, height: 60, baseWidth: 120, baseHeight: 60, hitBaseWidth: 120, hitBaseHeight: 60, scale: 1};
+    const view = {scale: 1, x: 0, y: 0};
+    const area = {width: 390, height: 844};
+    const result = revealCard(view, {x: 0, y: -350}, card, area, 134);
+    expect(result.y - 350 + area.height / 2 - card.height / 2).toBe(134);
+    expect(result.scale).toBe(1);
+  });
+
   it("routes separate links around intervening cards without sharing the same track", () => {
     const cards = [0,100,200,300].map(y => ({x:0, y, width:100, height:60}));
     const [a,b,c,d] = cards;

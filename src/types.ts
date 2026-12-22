@@ -9,6 +9,7 @@ export type Thought = {
   title: string;
   kind: string;
   favorite?: boolean;
+  mapPosition?: Point;
   note: string;
   tags: string[];
   attachments: ThoughtAttachment[];
@@ -121,7 +122,7 @@ export type CreateHandleDirection = "top" | "right" | "bottom" | "left";
 export type PositionMap = Map<string, Point>;
 export type SvgAttrs = Record<string, string | number | boolean>;
 export type AddThoughtOptions = { select?: boolean; center?: boolean; note?: string; position?: Point | null };
-export type SelectThoughtOptions = { center?: boolean };
+export type SelectThoughtOptions = { center?: boolean; browse?: boolean };
 export type CenterOptions = { save?: boolean };
 export type RowOptions = { gap?: number };
 export type ColumnOptions = { gap?: number; side?: "left" | "right" };
@@ -201,6 +202,11 @@ export type AppElements = {
   createTemplateButton: HTMLButtonElement;
   libraryTabs: HTMLElement;
   favoriteButton: HTMLButtonElement;
+  arrangeButton: HTMLButtonElement;
+  browseBar: HTMLDivElement;
+  openSelection: HTMLButtonElement;
+  createSeparate: HTMLButtonElement;
+  noteTitles: HTMLDataListElement;
   backButton: HTMLButtonElement;
   forwardButton: HTMLButtonElement;
   referencesList: HTMLElement;

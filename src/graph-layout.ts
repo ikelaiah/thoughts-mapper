@@ -414,16 +414,16 @@ function clamp(value: number, min: number, max: number): number {
 
 // Preserve the user's zoom and pan while following a chain of notes.
 // Only move the camera far enough to reveal an off-screen selection.
-export function revealCard(view: ViewState, point: Point, box: NodeBox, viewport: { width: number; height: number }): ViewState {
-  const pan = (offset: number, position: number, size: number, extent: number, margin: number) => {
+export function revealCard(view: ViewState, point: Point, box: NodeBox, viewport: { width: number; height: number }, top = 78): ViewState {
+  const pan = (offset: number, position: number, size: number, extent: number, margin: number, start = margin) => {
     const screen = offset + position * view.scale;
-    const limit = Math.max(0, (extent - size * view.scale) / 2 - margin);
-    return offset + (clamp(screen, -limit, limit) - screen);
+    const space = (extent - size * view.scale) / 2;
+    return offset + (clamp(screen, Math.min(0, start - space), Math.max(0, space - margin)) - screen);
   };
   return {
     scale: view.scale,
     x: pan(view.x, point.x, box.width, viewport.width, 12),
-    y: pan(view.y, point.y, box.height, viewport.height, 78),
+    y: pan(view.y, point.y, box.height, viewport.height, 78, top),
   };
 }
 

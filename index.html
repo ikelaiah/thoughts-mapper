@@ -140,9 +140,13 @@
             <button id="undoButton" type="button" title="Undo" aria-label="Undo">Undo</button>
             <button id="redoButton" type="button" title="Redo" aria-label="Redo">Redo</button>
             <button id="centerButton" type="button" title="Center thought" aria-label="Center thought">Center thought</button>
+            <button id="arrangeButton" type="button" title="Restore automatic placement for the visible map">Auto-arrange</button>
             <button id="resetButton" type="button" title="Reset camera to default zoom and origin" aria-label="Reset camera to default zoom and origin">Reset view</button>
             <button id="settingsMenuButton" class="mobile-menu-only" type="button" title="Open settings" aria-label="Open settings">Settings</button>
           </div>
+        </div>
+        <div id="browseBar" hidden>
+          <button id="openSelection" type="button"></button>
         </div>
         <div class="zoom-tools" role="group" aria-label="Map zoom">
           <button id="depthToggle" aria-label="Show all connected notes" aria-pressed="true">Connected</button>
@@ -480,7 +484,7 @@
     <div id="contextMenu" class="context-menu" hidden>
       <form id="nodeCreateForm" class="context-form">
         <div class="context-title" id="createLabel">New note</div>
-        <input id="nodeCreateInput" aria-label="New note title" type="text" maxlength="80" placeholder="Note title" required autocomplete="off" />
+        <input id="nodeCreateInput" list="noteTitles" aria-label="New note title" type="text" maxlength="80" placeholder="Note title" required autocomplete="off" />
 
         <select id="nodeCreateRelationInput" aria-label="Connection">
           <option value="parent-of">Below this thought</option>
@@ -488,11 +492,12 @@
           <option value="related">Beside this thought</option>
           <option value="inbox">Inbox · no connection</option>
         </select>
-        <button type="button" hidden id="connectExisting"></button>
+        <datalist id="noteTitles"></datalist>
+        <button type="button" hidden id="createSeparate">Create a separate note</button>
         <details id="initialNote"><summary>Add text now</summary><textarea id="nodeCreateNoteInput" maxlength="1200" placeholder="Notes, details, next step..."></textarea></details>
         <div class="context-actions">
           <button id="nodeCreateCancelButton" type="button">Cancel</button>
-          <button type="submit">Create &amp; write</button>
+          <button type="submit" id="connectExisting">Create &amp; write</button>
         </div>
       </form>
 

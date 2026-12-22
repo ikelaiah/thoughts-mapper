@@ -180,7 +180,14 @@ export function bindUiEvents(els: AppElements, handlers: UiEventHandlers): void 
   els.placeRelationInput.addEventListener("change", handlers.renderRelationshipPreviews);
   els.placeThoughtButton.addEventListener("click", handlers.placeInboxThought);
   els.detailsCloseButton.addEventListener("click", handlers.closeMobilePanels);
-  els.mobileScrim.addEventListener("click", handlers.closeMobilePanels);
+  // A tap that opens a sheet can also synthesize a click on the new scrim.
+  let pressedScrim = false;
+  document.addEventListener("pointerdown", event => {
+    pressedScrim = event.target === els.mobileScrim;
+  }, true);
+  els.mobileScrim.addEventListener("click", event => {
+    if (pressedScrim || event.detail === 0) handlers.closeMobilePanels();
+  });
   els.inboxReviewCloseButton.addEventListener("click", handlers.closeInboxReview);
   els.reviewModeInput.addEventListener("change", handlers.onReviewModeChange);
   els.inboxReviewPrevButton.addEventListener("click", handlers.previousInboxReviewThought);

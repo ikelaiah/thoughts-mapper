@@ -1,12 +1,12 @@
 # Thoughts Mapper
 
-![Version](https://img.shields.io/badge/version-0.9.1-4c7fb8)
+![Version](https://img.shields.io/badge/version-0.10.0-4c7fb8)
 ![Status](https://img.shields.io/badge/status-MVP-2f8f83)
 ![Storage](https://img.shields.io/badge/storage-local--first-206b62)
 ![Stack](https://img.shields.io/badge/stack-TypeScript%20%2B%20Vite-d49436)
 ![Build](https://img.shields.io/badge/build-vite-8067b3)
 
-**Version:** `0.9.1`
+**Version:** `0.10.0`
 
 **A calm, visual second brain for people who want connections without complexity.**
 
@@ -29,7 +29,7 @@ Then open the local URL printed by Vite. Your data is saved in this browser usin
 2. Choose **New note**, type a title and press Enter to write. The new note links to the selected one by default. Choose **Inbox** to keep it separate, or use Ctrl/Cmd+K for quick capture.
 3. Click a title to rename it. Press Enter to move into the note. Click the tags to edit them, or use the **Notes** menu for Details, Links and Sources.
 4. Choose **Manage** next to Linked notes and use **Connect to...** to search for another thought, then choose whether it sits above, below, or beside the selected thought.
-5. Click a thought in the map or library to highlight it and open its note.
+5. Select a map card to highlight its connections. When the editor is closed, select the same card again or choose **Open** to read the note.
 
 The map keeps connected notes in place while you follow a path. Parent notes sit above their children, with related notes beside them.
 
@@ -37,7 +37,7 @@ The map keeps connected notes in place while you follow a path. Parent notes sit
 
 **Capture first.** Use the quick capture field for loose thoughts. If a thought is not connected yet, it waits in the inbox until you place it.
 
-**Follow a path.** Select a note to highlight its immediate links. The rest of the connected group stays visible. Use the arrows above your note to retrace your steps.
+**Follow a path.** Select a note to highlight its immediate links. The rest of the connected group stays visible. Use **Back** and **Forward** to retrace your steps with the pan and zoom you left on each note. The arrows stay available on the map when the editor is closed.
 
 **Connect by position.** In the right panel, use **Connect to...** and search by title. Choose:
 
@@ -53,7 +53,7 @@ The map keeps connected notes in place while you follow a path. Parent notes sit
 
 **Thoughts** are the main items in your map. Each thought has a title, type, tags, notes, and visual position.
 
-**Connections** show how thoughts sit together. A connection can place one thought above another, below another, or beside another. Connection changes animate so you can see what changed.
+**Connections** show how thoughts sit together. A connection can place one thought above another, below another, or beside another.
 
 **Types** are lightweight thought categories. The default type is **Thought** with a blue dot. You can create, rename, recolor, reorder, delete, and choose the default type in **Settings → Types**.
 
@@ -63,8 +63,8 @@ The map keeps connected notes in place while you follow a path. Parent notes sit
 
 - Create and edit visual thought nodes
 - Connect thoughts above, below, or beside each other
-- Reconnect thoughts with a smooth line-draw transition
-- Remove connections with a fade-out and gentle selected-view transition
+- Reconnect or remove links without rearranging the connected map
+- Drag cards into open space and save the layout with the project
 - Right-click a thought to create a connected thought
 - Right-click a connection to name, reverse, remove, or reconnect it
 - Search titles, notes, tags, and types
@@ -100,16 +100,12 @@ Custom presentation sequences are not currently supported. A future presentation
 
 ## 🎨 Calm Visual Controls
 
-The UI is designed to make the graph feel stable instead of jumpy:
+Calm mode starts in **Connected** view. Follow a troubleshooting path through any number of links. The selected note and its direct connections stand out. Solid lines show hierarchy and dashed lines show related thoughts.
 
-- Selecting a visible thought in Connected view keeps your zoom and pan in place
-- New and reconnected lines draw from source to target
-- Removed connections fade out before the layout settles
-- Disconnected nodes briefly dim so the change is understandable
-- Type colors appear beside the labels on the cards
-- Type labels stay quiet and appear mainly when selected, connected, previewed, or zoomed in
-
-Calm mode starts in **Connected** view. Follow a troubleshooting path through any number of links while the cards stay in place. The selected note and its direct connections stand out. Use **Fit map** for an overview or **Center thought** to center the selection at your current zoom. Click **Connected** beside the zoom controls to switch to **Direct** for just the immediate neighbors. The choice is saved per project. Turn off Calm mode in Settings to show separate groups together. Solid lines indicate hierarchy and dashed lines indicate related thoughts. Drag either panel divider or focus it and press the arrow keys to resize it.
+- **Add a finding.** Create a linked note to place a card near the current one. Existing cards stay put. The view pans just enough to show the new card.
+- **Arrange the map.** Drag a card to empty space to move it. Drag it onto another card to connect them. Choose **More → Auto-arrange** to restore automatic placement for the visible group. Undo restores the previous layout. Saved positions travel with JSON backups and Markdown exports.
+- **Navigate.** Use **Fit map** for an overview or **Center thought** to center the selection at the current zoom. Drag either panel divider or focus it and press the arrow keys to resize it.
+- **Focus on one step.** Click **Connected** beside the zoom controls to switch to **Direct**. This view automatically arranges immediate neighbors. Switch back to **Connected** to return to your saved layout. Turn off Calm mode in Settings to see separate groups together.
 
 Use **Settings** to adjust the following options.
 
@@ -135,7 +131,7 @@ Click in the note or choose **Format** to reveal the writing tools. The note pan
 
 - Search across projects by title, text, type, tag or project name. Press Ctrl/Cmd+F outside the editor, then use the arrow keys and Enter. Empty search returns to the active project.
 - Click the star above a title to add a favorite. Favorites travel with the project. Recent shows up to 50 visits in this browser. The arrows beside the star navigate this session, including across projects.
-- Hover over a card to reveal its plus handles. Drag one card onto another to connect them. Drag from a plus handle to choose the relationship by direction. Click a plus to start a linked note. On a phone, tap the large **+**. On a keyboard, press Ctrl/Cmd+Enter outside text fields. If the title already exists, you can link to the existing note.
+- Hover over a card to reveal its plus handles. Drag one card onto another to connect them. Drag from a plus handle to choose the relationship by direction. Click a plus to start a linked note. On a phone, tap the large **+**. On a keyboard, press Ctrl/Cmd+Enter outside text fields. When the title matches an existing note in the project, Enter links and opens it. Choose **Create a separate note** for an intentional duplicate. Adding draft text also creates a separate note so both versions survive.
 - Open Settings for the violet light theme, dark theme, high contrast and other palettes.
 
 ## 💾 Data Menu

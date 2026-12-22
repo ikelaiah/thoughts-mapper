@@ -154,8 +154,8 @@ export function projectToJsonCanvas(state: ProjectState): JsonCanvasDocument {
       id: thought.id,
       type: "text",
       text: [`# ${thought.title}`, "", thought.note.trim()].filter(Boolean).join("\n"),
-      x: Math.round(thought.x),
-      y: Math.round(thought.y),
+      x: Math.round(thought.mapPosition?.x ?? thought.x),
+      y: Math.round(thought.mapPosition?.y ?? thought.y),
       width: 260,
       height: Math.max(120, Math.min(360, 120 + thought.note.length / 4)),
     })),
@@ -302,6 +302,7 @@ function readMarkdown(file: TextFile, index: number) {
     note: own || field("title") ? text : text.replace(/^# .+(?:\r?\n|$)/,"").trim(),
     tags:normalizeTags(tags), attachments:own ? meta.attachments : [],
     favorite:own && meta.favorite === true, updatedAt:own ? meta.updatedAt : new Date().toISOString(),
+    mapPosition: own ? meta.mapPosition : undefined,
     x:own ? meta.x : (index%4)*250-375, y:own ? meta.y : Math.floor(index/4)*180,
   };
   return { thought, definition:own && meta.definition, links:own && Array.isArray(meta.links) ? meta.links as Link[] : [] };

@@ -195,10 +195,13 @@ export function sanitizeState(nextState: unknown): ProjectState {
   const thoughts: Thought[] = sourceThoughts.map((value, index) => {
     const thought = asRecord(value) || {};
     const kind = stringOrEmpty(thought.kind);
+    const position = asRecord(thought.mapPosition);
     return {
       id: stringOrEmpty(thought.id) || makeId("t"),
       title: String(thought.title || "Untitled").slice(0, 80),
       kind: kinds.some((item) => item.id === kind) ? kind : defaultKindId,
+      ...(finiteNumber(position?.x) && finiteNumber(position?.y)
+        ? { mapPosition: { x: position.x, y: position.y } } : {}),
       ...(thought.favorite === true ? {favorite: true} : {}),
       note: String(thought.note || ""),
       tags: normalizeTags(thought.tags),

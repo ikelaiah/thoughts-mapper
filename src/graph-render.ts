@@ -54,9 +54,9 @@ export function getLinkGroupPresentation(options: LinkGroupPresentationOptions):
 }
 
 export type GraphRenderContext = {
+  highlightsOnly: boolean;
   state: ProjectState;
-  els: Pick<AppElements, "viewport" | "linksLayer" | "nodesLayer">;
-  graphRect: { width: number; height: number };
+  els: Pick<AppElements, "linksLayer" | "nodesLayer">;
   graphEffects: GraphEffects;
   createHandlePreview: CreateHandlePreview | null;
   hoverThoughtId: string | null;
@@ -68,7 +68,6 @@ export type GraphRenderContext = {
   getFocusFamilyIds: (id: string | null) => string[];
   getCalmDepthStyles: (id: string | null) => Map<string, GraphDepthStyle>;
   getPreviewFamilyIds: (id: string | null) => string[];
-  getGraphRenderThought: (id: string) => Thought | undefined;
   getGraphRenderThoughts: () => Thought[];
   getGraphRenderNodeBox: (id: string) => NodeBox;
   getLinkDirectionText: (link: Link) => string;
@@ -107,11 +106,24 @@ function cardTitle(title: string, width: number, size: number) {
   return [title.slice(0, split), fitLabel(title.slice(split).trimStart(), width, size, 600)];
 }
 
+// Retain unchanged SVG groups. Only insert replacements, preserving paint order.
+function updateLayer(layer: SVGGElement, next: SVGElement[], incremental: boolean) {
+  if (!incremental) return layer.replaceChildren(...next);
+  const keep = new Set(next);
+  for (const child of Array.from(layer.children)) {
+    if (!keep.has(child as SVGElement)) child.remove();
+  }
+  let current = layer.firstElementChild;
+  for (const item of next) {
+    if (item === current) current = current.nextElementSibling;
+    else layer.insertBefore(item, current);
+  }
+}
+
 export function renderGraphView(ctx: GraphRenderContext): void {
   const {
     state,
     els,
-    graphRect,
     graphEffects,
     createHandlePreview,
     hoverThoughtId,
@@ -123,7 +135,6 @@ export function renderGraphView(ctx: GraphRenderContext): void {
     getFocusFamilyIds,
     getCalmDepthStyles,
     getPreviewFamilyIds,
-    getGraphRenderThought,
     getGraphRenderThoughts,
     getGraphRenderNodeBox,
     getLinkDirectionText,
@@ -135,11 +146,12 @@ export function renderGraphView(ctx: GraphRenderContext): void {
     svg,
   } = ctx;
 
-  els.viewport.setAttribute(
-    "transform",
-    `translate(${graphRect.width / 2 + state.view.x} ${graphRect.height / 2 + state.view.y}) scale(${state.view.scale})`,
-  );
-
+  const previousNodes = new Map<string, SVGElement>();
+  const previousLinks = new Map<string, SVGElement>();
+  if (ctx.highlightsOnly) {
+    for (const node of Array.from(els.nodesLayer.children) as SVGElement[]) previousNodes.set(node.dataset.id, node);
+    for (const link of Array.from(els.linksLayer.children) as SVGElement[]) previousLinks.set(link.dataset.linkId, link);
+  }
   const positions = getVisualPositions();
   const graphFocusId = getGraphFocusId();
   const directFocusIds = new Set(getDirectFocusFamilyIds(graphFocusId));
@@ -154,8 +166,13 @@ export function renderGraphView(ctx: GraphRenderContext): void {
     if (graphEffects.dimThoughts.has(id)) return false;
     return !calmDepthStyles.has(id);
   };
+  const boxes = new Map<string, NodeBox>();
+  const getBox = (id: string) => {
+    if (!boxes.has(id)) boxes.set(id, getGraphRenderNodeBox(id));
+    return boxes.get(id);
+  };
   const getStyledNodeBox = (id: string): NodeBox => {
-    const box = getGraphRenderNodeBox(id);
+    const box = getBox(id);
     const depthStyle = getNodeDepthStyle(id);
     if (!depthStyle || depthStyle.scale === 1) return box;
     return {
@@ -188,6 +205,7 @@ export function renderGraphView(ctx: GraphRenderContext): void {
   ];
 
   const visibleThoughts = getGraphRenderThoughts().filter(t => !shouldHideThought(t.id));
+  const byId = new Map(visibleThoughts.map(t => [t.id, t]));
   const bounds = new Map(visibleThoughts.map(t => {
     const {x,y} = positions.get(t.id) || t;
     const {width,height} = getStyledNodeBox(t.id);
@@ -197,8 +215,8 @@ export function renderGraphView(ctx: GraphRenderContext): void {
   const routes: CardBounds[] = [];
   const linkElements = linkRenderItems
     .map(({ link, effect, visualId }): RenderItem | null => {
-      const from = getGraphRenderThought(link.from);
-      const to = getGraphRenderThought(link.to);
+      const from = byId.get(link.from);
+      const to = byId.get(link.to);
       if (!from || !to) return null;
       if (shouldHideThought(link.from) || shouldHideThought(link.to)) return null;
       const fromPos = positions.get(from.id) || from;
@@ -232,6 +250,10 @@ export function renderGraphView(ctx: GraphRenderContext): void {
         hasSelectedThought: Boolean(state.selectedId),
         depthOpacity: linkDepthStyle?.opacity,
       });
+      const priority = isLeaving ? 1 : isSelectedLink ? 5 : isAppearing ? 4 : isActiveLink ? 3 : isPreviewLink ? 2 : isFocusLink ? 1 : 0;
+      const prior = previousLinks.get(visualId);
+      if (prior && prior.getAttribute("class") === linkPresentation.className &&
+          Number(prior.style.opacity || 1) === linkPresentation.opacity) return { element: prior, priority };
       const groupAttrs: SvgAttrs = {
         class: linkPresentation.className,
         "data-link-id": visualId,
@@ -291,7 +313,6 @@ export function renderGraphView(ctx: GraphRenderContext): void {
         );
         group.append(label);
       }
-      const priority = isLeaving ? 1 : isSelectedLink ? 5 : isAppearing ? 4 : isActiveLink ? 3 : isPreviewLink ? 2 : isFocusLink ? 1 : 0;
       return { element: group, priority };
     })
     .filter((item): item is RenderItem => Boolean(item))
@@ -327,7 +348,7 @@ export function renderGraphView(ctx: GraphRenderContext): void {
     );
     linkElements.push(previewGroup);
   }
-  els.linksLayer.replaceChildren(...linkElements);
+  updateLayer(els.linksLayer, linkElements, ctx.highlightsOnly);
 
   const nodeElements = visibleThoughts
     .map((thought): RenderItem | null => {
@@ -352,7 +373,13 @@ export function renderGraphView(ctx: GraphRenderContext): void {
             : isDimmed
               ? " far-node"
               : "";
-      const box = getGraphRenderNodeBox(thought.id);
+      const priority = isActive ? 4 : isPreview ? 3 : isConnected || isPreviewRelated ? 2 : isDimmed ? 0 : 1;
+      const className = `node${depthClass}${isActive ? " active" : ""}${isConnected ? " connected" : ""}${isSecondaryFocus ? " secondary-focus" : ""}${isDimmed ? " dimmed" : ""}${isSoftDisconnected ? " soft-disconnected" : ""}${isDeleting ? " deleting" : ""}${
+          isPreview ? " preview" : ""
+        }${isPreviewRelated ? " preview-related" : ""}`;
+      const prior = previousNodes.get(thought.id);
+      if (prior && prior.getAttribute("class") === className) return { element: prior, priority };
+      const box = getBox(thought.id);
       const depthStyle = getNodeDepthStyle(thought.id);
       const scale = box.scale * (depthStyle?.scale ?? 1);
       const nodeWidth = box.baseWidth;
@@ -374,9 +401,7 @@ export function renderGraphView(ctx: GraphRenderContext): void {
               ? 0.36
               : 1;
       const group = svg("g", {
-        class: `node${depthClass}${isActive ? " active" : ""}${isConnected ? " connected" : ""}${isSecondaryFocus ? " secondary-focus" : ""}${isDimmed ? " dimmed" : ""}${isSoftDisconnected ? " soft-disconnected" : ""}${isDeleting ? " deleting" : ""}${
-          isPreview ? " preview" : ""
-        }${isPreviewRelated ? " preview-related" : ""}`,
+        class: className,
         transform: `translate(${position.x} ${position.y}) scale(${scale})`,
         "data-id": thought.id,
         opacity: nodeOpacity,
@@ -449,11 +474,10 @@ export function renderGraphView(ctx: GraphRenderContext): void {
         });
         group.append(handleGroup);
       }
-      const priority = isActive ? 4 : isPreview ? 3 : isConnected || isPreviewRelated ? 2 : isDimmed ? 0 : 1;
       return { element: group, priority };
     })
     .filter((item): item is RenderItem => Boolean(item))
     .sort((a, b) => a.priority - b.priority)
     .map((item) => item.element);
-  els.nodesLayer.replaceChildren(...nodeElements);
+  updateLayer(els.nodesLayer, nodeElements, ctx.highlightsOnly);
 }

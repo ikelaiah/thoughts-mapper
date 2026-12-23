@@ -65,6 +65,7 @@ export type ProjectState = {
   selectedId: string | null;
   view: ViewState;
   settings: MapSettings;
+  savedViews?: import("./saved-views").SavedView[];
 };
 
 export type Project = {
@@ -254,6 +255,15 @@ export type AppElements = {
   searchKeys: HTMLSpanElement;
   mapStatus: HTMLDivElement;
   sheetGrip: HTMLButtonElement;
+  savedViewsButton: HTMLButtonElement;
+  viewPicker: HTMLDialogElement;
+  viewProject: HTMLDivElement;
+  viewForm: HTMLFormElement;
+  viewName: HTMLInputElement;
+  viewSave: HTMLButtonElement;
+  viewList: HTMLDivElement;
+  viewFeedback: HTMLDivElement;
+  viewSummary: HTMLDivElement;
   backButton: HTMLButtonElement;
   forwardButton: HTMLButtonElement;
   referencesList: HTMLElement;

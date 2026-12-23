@@ -139,6 +139,7 @@
             <button id="investigateMode" type="button" aria-pressed="false" title="Pin a thought and trace connections (I)"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M9 6h6M7.5 9l3 6m3 0 3-6"/></svg>Investigate</button>
           </div>
           <div id="alternateViews" role="group" aria-label="Other views">
+            <button id="savedViewsButton" type="button" title="Saved views (V)" aria-label="Saved views" aria-haspopup="dialog"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 20.5V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v15.5L12 16z"/></svg><span>Saved views</span></button>
             <button id="outlineViewButton" type="button" aria-pressed="false" title="Outline" aria-label="Outline"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/></svg><span>Outline</span></button>
             <button id="walkViewButton" type="button" aria-pressed="false" title="Walk" aria-label="Walk"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 16a3 3 0 1 0 .01 0M18 2a3 3 0 1 0 .01 0M9 19h7a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7"/></svg><span>Walk</span></button>
           </div>
@@ -582,12 +583,29 @@
       </div>
     </section>
 
+    <dialog id="viewPicker" aria-labelledby="viewHeading" aria-describedby="viewProject">
+      <header>
+        <div><h2 id="viewHeading">Saved views</h2><div id="viewProject"></div></div>
+        <form method="dialog"><button type="submit" aria-label="Close saved views">×</button></form>
+      </header>
+      <form id="viewForm">
+        <label for="viewName">Save this view</label>
+        <div id="viewSummary"></div>
+        <div class="view-fields">
+          <input id="viewName" maxlength="80" autocomplete="off" placeholder="View name" required>
+          <button id="viewSave" type="submit">Save</button>
+        </div>
+      </form>
+      <div id="viewFeedback" role="status" class="screen-reader"></div>
+      <div id="viewList"></div>
+    </dialog>
     <dialog id="shortcutGuide" aria-labelledby="guideTitle">
       <form method="dialog"><button aria-label="Close shortcuts">×</button></form>
       <h2 id="guideTitle">Map shortcuts</h2>
       <p>Click a card to select it. Double-click to focus on its connections.</p>
       <dl>
         <dt>Move between cards</dt><dd>Arrow keys</dd>
+        <dt>Saved views</dt><dd>V</dd>
         <dt>Toggle a branch</dt><dd>B</dd>
         <dt>Zoom in / out</dt><dd>+ / −</dd>
         <dt>Fit map</dt><dd>0</dd>

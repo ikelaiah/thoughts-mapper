@@ -1,12 +1,12 @@
 # Thoughts Mapper
 
-![Version](https://img.shields.io/badge/version-0.17.0-4c7fb8)
+![Version](https://img.shields.io/badge/version-0.18.0-4c7fb8)
 ![Status](https://img.shields.io/badge/status-MVP-2f8f83)
 ![Storage](https://img.shields.io/badge/storage-local--first-206b62)
 ![Stack](https://img.shields.io/badge/stack-TypeScript%20%2B%20Vite-d49436)
 ![Build](https://img.shields.io/badge/build-vite-8067b3)
 
-**Version:** `0.17.0`
+**Version:** `0.18.0`
 
 **A calm, visual second brain for people who want connections without complexity.**
 
@@ -39,6 +39,15 @@ Then open the local URL printed by Vite. Your data is saved in this browser usin
 
 For example, start at *API timeout*, choose **Investigate**, then follow *Database* to *Slow query*. Compare the symptoms with the query notes while the route stays highlighted. In a connected map the path can reveal intermediate cards temporarily. **Think** clears the pin. Switching projects or reloading also clears it.
 
+### Saved views
+
+To pick up an investigation later, pin a starting thought, follow a few connections and open the branches you need. Choose **Saved views** in the toolbar (under **More** on smaller screens), name the view and press **Save**. You can also save an ordinary Think map.
+
+- Press **V** with the map focused to open your views. Choose one to restore the selected thought, depth, open and closed branches, zoom, pan and investigation pin. **Back** returns to where you were. You can also search for a view by name in the command palette with Ctrl/Cmd+P.
+- Views use the latest notes, connections and card positions. For example, if you add evidence to *Slow query*, reopening a saved *Checkout timeout* investigation shows that evidence. The route is recalculated from the current links.
+- Choose **Edit** to rename a view, replace it with your current map or remove it. A view whose card was deleted stays in the list so you can replace it. Removing a view leaves all thoughts and links intact.
+- Each project has its own views. Full JSON backups and project snapshots include them. To recover an older version of the notes themselves, use **Data → Backups & recovery**.
+
 ## First Map Guide
 
 **Follow a path.** Click to select without refocusing. Double-click a card or choose **More → Focus on selection** to explore from there. Use **Back** and **Forward** to retrace your steps with the pan and zoom you left on each thought.
@@ -54,6 +63,7 @@ Click a thought to focus the map. Text fields and the note editor keep their own
 | Key | Action |
 | --- | --- |
 | Arrow keys | Select the next visible card in that direction |
+| V | Save or reopen a map view |
 | B | Expand or collapse the selected branch in the connected map |
 | + / − / 0 | Zoom in, zoom out or fit the map |
 | Tab / Shift+Tab | Add a child / parent |
@@ -200,6 +210,7 @@ Thoughts Mapper runs locally in your browser. There is no sync backend, account 
 - `src/note-editor.ts` and `src/note-format.ts` — live Markdown editing and formatting commands
 - `src/ui-elements.ts` — the typed selector registry shared by UI features
 - `src/ui-events.ts` — event binding separated from feature behavior
+- `src/saved-views.ts` and `src/view-picker.ts` — saved map navigation and view management
 - `src/graph-queries.ts` — read-only relationship traversal and inbox/graph queries
 - `src/graph-layout.ts` and `src/graph-render.ts` — graph geometry and SVG rendering
 - `src/app-data.ts` — persisted-data validation, defaults, and migration-safe cleanup

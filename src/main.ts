@@ -1,3 +1,5 @@
+import { captureView, mapScope, viewCamera, type MapScope, type SavedView } from "./saved-views";
+import { openViewPicker } from "./view-picker";
 import { nextCard, touchPair, zoomView } from "./map-interaction";
 import { renderInvestigation, type Route } from "./investigation";
 import { bindWritingPicker } from "./writing-picker";
@@ -228,7 +230,13 @@ let sidebarActionsHome: Comment | null = null;
 const els = collectAppElements();
 let shelf: Shelf = "all";
 let recent: Visit[] = [];
-type VisitFrame = Visit & { view: ViewState; anchor: string | null; exploration?: Exploration };
+type VisitFrame = Visit & {
+  view: ViewState;
+  anchor: string | null;
+  scope: MapScope;
+  pin: string | null;
+  savedJump: boolean;
+};
 let trail: VisitFrame[] = [];
 let cursor = -1;
 let navigating = false;
@@ -254,13 +262,16 @@ function rememberView() {
   if (navigating || frame?.projectId !== appData.activeProjectId || frame.id !== state.selectedId) return;
   frame.view = { ...state.view };
   frame.anchor = layoutAnchor;
-  frame.exploration = state.settings.exploration;
+  frame.scope = mapScope(state.settings);
+  frame.pin = pinnedThoughtId;
 }
 
-function recordVisit() {
+function recordVisit(savedJump = false) {
   const v = {projectId: appData.activeProjectId, id: state.selectedId};
-  if (v.id && !navigating && !sameVisit(trail[cursor], v)) {
-    trail = [...trail.slice(0,cursor+1), { ...v, view: { ...state.view }, anchor: layoutAnchor }].slice(-100);
+  if (v.id && !navigating && (savedJump || !sameVisit(trail[cursor], v))) {
+    trail = [...trail.slice(0, cursor + 1), {
+      ...v, view: { ...state.view }, anchor: layoutAnchor, scope: mapScope(state.settings), pin: pinnedThoughtId, savedJump,
+    }].slice(-100);
     cursor = trail.length-1;
   }
   if (v.id && !sameVisit(recent[0],v)) {
@@ -285,6 +296,9 @@ function moveVisit(step: number) {
   const index = nextVisit(step);
   if (!trail[index]) return;
   rememberView();
+  // Ordinary visits keep the current investigation. Crossing a saved-view
+  // jump restores both sides of the jump, including same-card depth changes.
+  const restoreScope = trail.slice(Math.min(index, cursor) + 1, Math.max(index, cursor) + 1).some(v => v.savedJump);
   cursor = index;
   navigating = true;
   const frame = trail[index];
@@ -293,12 +307,71 @@ function moveVisit(step: number) {
     clearPendingGraphTransition();
     stopFocusAnimation();
     layoutAnchor = frame.anchor;
-    state.settings.exploration = frame.exploration;
+    if (restoreScope) {
+      applyViewScope(frame.scope, frame.pin);
+      refreshInvestigation();
+      renderStageView();
+    } else state.settings.exploration = frame.scope.exploration;
     focusPositions = computeFocusPositions();
     state.view = { ...frame.view };
     renderGraph();
     persistState();
   } finally { navigating = false; }
+}
+
+function applyViewScope(scope: MapScope, pin?: string) {
+  // Only restore map navigation. Theme, line styles and card positions stay live.
+  Object.assign(state.settings, mapScope(scope));
+  pinnedThoughtId = getThought(pin)?.id || null;
+  applySettings();
+}
+
+function showSavedViews() {
+  closeMoreMenu();
+  // Capture before a mobile keyboard can resize the map under the dialog.
+  const id = getGraphFocusId();
+  const current = id && stageView === "map" && !presentationMode && !noteWorkspaceOpen
+    ? captureView("", state, pinnedThoughtId, layoutAnchor, getVisualPositions().get(id), graphRect)
+    : null;
+  openViewPicker(els, getActiveProject().name, state.savedViews || [], {
+    current,
+    resolve: getThought,
+    placed: new Set(getGraphThoughts().map(t => t.id)),
+    change(views) {
+      pushHistory();
+      if (views.length) state.savedViews = views;
+      else delete state.savedViews;
+      persistState();
+    },
+    open: restoreView,
+  });
+}
+
+function restoreView(view: SavedView) {
+  if (!getThought(view.selectedId) || isInboxThought(view.selectedId)) return;
+  rememberView();
+  clearPendingGraphTransition();
+  stopFocusAnimation();
+  hoverThoughtId = null;
+  selectedLinkId = null;
+  lastNoteEdit = 0;
+  activeDetailsTab = "notes";
+  els.sections.open = false;
+  setStageView("map");
+  measureGraph();
+  state.selectedId = view.selectedId;
+  layoutAnchor = view.anchor || null;
+  applyViewScope(view.scope, view.pinnedId);
+  focusPositions = computeFocusPositions();
+  const position = focusPositions.get(view.selectedId);
+  state.view = viewCamera(view, position, graphRect);
+  if (graphRect.width !== view.width || graphRect.height !== view.height) {
+    state.view = revealSelection(state.view, position, view.selectedId);
+  }
+  recordVisit(true);
+  render();
+  persistState();
+  focusCanvas();
 }
 
 function bindLibrary() {
@@ -692,7 +765,7 @@ function bindEvents() {
     onDocumentPointerUp,
     onDocumentPointerDown,
     onKeyDown: (event) => {
-      if (event.defaultPrevented || event.isComposing || els.shortcutGuide.open || els.writingPicker.open ||
+      if (event.defaultPrevented || event.isComposing || els.shortcutGuide.open || els.writingPicker.open || els.viewPicker.open ||
         (CSS.supports("selector(:popover-open)") && document.querySelector("#writingPreferences:popover-open"))) return;
       if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
           !isTextEditing(event.target) && !commandPaletteOpen && !snapshotPanelOpen &&
@@ -3811,6 +3884,15 @@ function getCommandPaletteItems(): CommandPaletteItem[] {
     { id: "review", title: "Review thinking queues", meta: "Unplaced, mentions, questions, tasks", action: () => runPaletteAction(() => openInboxReview(getFirstPopulatedReviewMode())) },
     { id: "snapshots", title: "Snapshots", meta: "Create or restore named versions", action: () => runPaletteAction(openSnapshotPanel) },
   ];
+  if (!noteWorkspaceOpen && !presentationMode && !mobileDetailsOpen && !mobileLibraryOpen) {
+    commands.push({ id: "views", title: "Saved views", meta: "Save or revisit a map or investigation", action: () => runPaletteAction(showSavedViews) });
+    for (const view of state.savedViews || []) {
+      if (query && getThought(view.selectedId) && !isInboxThought(view.selectedId)) commands.push({
+        id: "view-" + commands.length, title: view.name, meta: "Open saved view",
+        action: () => runPaletteAction(() => restoreView(view)),
+      });
+    }
+  }
   return [
     ...filterPaletteItems(commands, query),
     ...getJumpCommandItems(query).slice(0, query ? 8 : 4),
@@ -4673,6 +4755,10 @@ function canvasShortcut(event: KeyboardEvent): boolean {
       moveSelection(key, id);
       return true;
     }
+    if (key.toLowerCase() === "v") {
+      showSavedViews();
+      return true;
+    }
     if (id && key.toLowerCase() === "b") {
       if (!event.repeat && connectedView()) toggleBranch(id);
       return true;
@@ -4739,6 +4825,7 @@ function bindCanvasTools() {
     const id = (event.target as Element).closest<HTMLElement>("[data-mention-id]")?.dataset.mentionId;
     if (id) selectThought(id);
   };
+  els.savedViewsButton.onclick = showSavedViews;
   els.mapHelp.onclick = () => {
     closeMoreMenu();
     els.shortcutGuide.showModal();

@@ -30,7 +30,7 @@ export class Recovery {
       return;
     }
     const content = (d: AppData) => JSON.stringify(d.projects.map(({name,state,snapshots}) =>
-      [name,state.thoughts,state.links,state.kinds,state.settings,snapshots]));
+      [name,state.thoughts,state.links,state.kinds,state.settings,state.savedViews,snapshots]));
     if (content(this.previous) === content(data)) return;
     const previous = this.previous;
     this.previous = clone(data);

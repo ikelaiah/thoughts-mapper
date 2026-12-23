@@ -1,3 +1,4 @@
+import { readExploration, readSavedViews } from "./saved-views";
 import {
   APP_DATA_VERSION,
   DEFAULT_KIND_ID,
@@ -217,18 +218,9 @@ export function sanitizeState(nextState: unknown): ProjectState {
   });
 
   const ids = new Set(thoughts.map((thought) => thought.id));
-  const exploration = asRecord(sourceSettings.exploration);
-  if (typeof exploration?.root === "string" && ids.has(exploration.root)) {
-    const validIds = (value: unknown) => Array.isArray(value)
-      ? [...new Set(value.filter(id => typeof id === "string" && ids.has(id)))] : [];
-    settings.exploration = {
-      root: exploration.root,
-      ...(typeof exploration.layoutRoot === "string" && ids.has(exploration.layoutRoot)
-        ? {layoutRoot: exploration.layoutRoot} : {}),
-      expanded: validIds(exploration.expanded),
-      collapsed: validIds(exploration.collapsed),
-    };
-  }
+  const exploration = readExploration(sourceSettings.exploration, ids);
+  if (exploration) settings.exploration = exploration;
+  const savedViews = readSavedViews(source.savedViews, ids);
   const links: Link[] = sourceLinks
     .filter((value) => {
       const link = asRecord(value) || {};
@@ -257,6 +249,7 @@ export function sanitizeState(nextState: unknown): ProjectState {
     selectedId,
     view,
     settings,
+    ...(savedViews.length ? { savedViews } : {}),
   };
 }
 

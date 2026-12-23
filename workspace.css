@@ -688,3 +688,117 @@ button:focus-visible, summary:focus-visible, [role="separator"]:focus-visible {
     font-size: 22px;
   }
 }
+
+/* Saved views */
+@container (min-width: 1240px) {
+  .stage-toolbar > #alternateViews #savedViewsButton span { display: inline; }
+  #alternateViews #savedViewsButton { gap: 6px; font-size: 14px; }
+}
+#viewPicker {
+  width: min(508px, calc(100vw - 24px));
+  max-width: none;
+  max-height: min(82dvh, 680px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+#viewPicker::backdrop { background: #171d2445; backdrop-filter: blur(3px); }
+#viewPicker header, .view-fields, .view-row, .edit-view {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#viewPicker header {
+  padding: 22px 24px 16px;
+  justify-content: space-between;
+  gap: 12px;
+}
+#viewPicker h2 { margin: 0 0 4px; font: 700 26px var(--book); letter-spacing: -.025em; }
+#viewProject, #viewSummary, #viewList small { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+#viewPicker button {
+  border: 0;
+  min-height: 40px;
+  padding: 0 12px;
+  color: var(--muted);
+  background: transparent;
+  box-shadow: none;
+  font-size: 14px;
+}
+#viewPicker button:hover:enabled { background: var(--row-hover); color: var(--ink); transform: none; }
+#viewPicker header button { font-size: 24px; width: 40px; }
+#viewForm {
+  padding: 16px 24px;
+  background: color-mix(in srgb, var(--accent) 5%, var(--panel));
+  border-block: 1px solid var(--line);
+}
+#viewForm label { font-weight: 600; font-size: 15px; }
+#viewSummary { margin-top: 3px; }
+.view-fields:not([hidden]) { margin-top: 12px; }
+#viewPicker input:not([type=checkbox]) {
+  min-width: 0;
+  width: 100%;
+  height: 42px;
+  padding-inline: 12px;
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  font-size: 16px;
+}
+#viewPicker :is(#viewSave, .view-submit) { background: var(--action); color: var(--on-action); padding: 0 18px; }
+#viewPicker :is(#viewSave, .view-submit):hover:enabled { background: color-mix(in srgb, var(--action) 88%, var(--ink)); color: var(--on-action); }
+#viewList { padding: 6px 12px 12px; }
+#viewList p { line-height: 1.55; color: var(--muted); margin: 12px; font-size: 15px; }
+.view-row { padding: 5px 0; }
+.view-row + .view-row { border-top: 1px solid var(--line); }
+#viewList .view-open {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  gap: 4px 12px;
+  flex: 1;
+  min-width: 0;
+  padding: 12px;
+  color: var(--ink);
+  text-align: left;
+  line-height: 1.35;
+}
+.view-open strong { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.view-open small { grid-column: 2; }
+.view-mark, .view-pin {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 34px;
+  border-radius: 10px;
+  grid-row: 1 / 3;
+  align-self: center;
+  background: var(--badge-bg);
+  color: var(--accent-strong);
+}
+.view-mark::before, .view-pin::before {
+  content: "";
+  background: currentColor;
+  width: 12px;
+  height: 16px;
+  clip-path: polygon(0 0,100% 0,100% 100%,50% 74%,0 100%);
+}
+.view-pin::before {
+  width: 16px;
+  transform: rotate(35deg);
+  clip-path: polygon(19% 0,81% 0,70% 18%,70% 42%,92% 64%,55% 64%,50% 100%,45% 64%,8% 64%,30% 42%,30% 18%);
+}
+.edit-view { flex-wrap: wrap; width: 100%; padding: 8px; justify-content: flex-end; }
+.edit-view label, .edit-view span { width: 100%; font-size: 14px; line-height: 1.45; }
+.edit-view label { display: flex; align-items: center; gap: 8px; min-height: 36px; cursor: pointer; }
+.edit-view input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--action); }
+#viewPicker .remove-view { color: var(--danger); margin-right: auto; }
+@media (max-width: 480px) {
+  #viewPicker header, #viewForm { padding: 16px; }
+  #viewList { padding-inline: 6px; }
+  #viewList .view-open { padding-inline: 10px; gap: 4px 9px; }
+  .edit-view, .view-row { gap: 4px; }
+  #viewPicker button { min-height: 44px; padding-inline: 9px; }
+}

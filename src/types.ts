@@ -246,6 +246,12 @@ export type AppElements = {
   writingPicker: HTMLDialogElement;
   writingQuery: HTMLInputElement;
   writingResults: HTMLDivElement;
+  searchHelp: HTMLButtonElement;
+  smallSearch: HTMLButtonElement;
+  searchScopes: HTMLDivElement;
+  searchTips: HTMLDivElement;
+  searchSummary: HTMLSpanElement;
+  searchKeys: HTMLSpanElement;
   backButton: HTMLButtonElement;
   forwardButton: HTMLButtonElement;
   referencesList: HTMLElement;

@@ -3,7 +3,8 @@ import { bindWritingPicker } from "./writing-picker";
 import { exploreMap, mapDepth, setBranch, type Exploration, type MapDepth } from "./map-exploration";
 import { placeCard, treePositions } from "./map-placement";
 import { Recovery } from "./recovery";
-import { findNotes, indexed, sameVisit, wikiTitles, type Visit, type Shelf } from "./library";
+import { excerpt, highlight } from "./search";
+import { findNotes, passageRange, indexed, sameVisit, wikiTitles, type Visit, type Shelf } from "./library";
 import { createNoteEditor } from "./note-editor";
 import {
   arrangeHorizontalThoughtRow,
@@ -322,7 +323,7 @@ function bindLibrary() {
     els.thoughtList.scrollTop = 0;
   });
   els.searchInput.onkeydown = event => {
-    if (!["ArrowUp","ArrowDown","Enter"].includes(event.key)) return;
+    if (event.isComposing || !["ArrowUp","ArrowDown","Enter"].includes(event.key)) return;
     event.preventDefault();
     const rows = [...els.thoughtList.querySelectorAll("button")];
     if (!rows.length) return;
@@ -366,13 +367,23 @@ const editor = createNoteEditor(els.noteEditor, {
   change: updateSelectedNote,
 });
 
-const openWritingPicker = bindWritingPicker(els, {
+const openFinder = bindWritingPicker(els, {
   current: getSelectedThought,
-  find: query => findNotes(appData, state, query, "all", recent, "", false)
-    .slice(0, 50).map(({thought, projectId, project}) => ({id: thought.id, title: thought.title, projectId, project})),
-  visit: visit => {
-    openVisit(visit, true);
-    openNoteWorkspace();
+  writing: () => noteWorkspaceOpen || !getSelectedThought(),
+  find: (query, scope) => findNotes(appData, state, query, "all", recent, "", false, scope),
+  visit: (match, write) => {
+    const { projectId, thought } = match;
+    openVisit({ projectId, id: thought.id }, true);
+    if (write) {
+      openNoteWorkspace();
+      const range = passageRange(match);
+      if (range) editor.reveal(range, match.thought.note);
+    } else if (isInboxThought(thought.id)) {
+      showSelectedNote();
+    } else {
+      if (stageView !== "map") setStageView("map");
+      focusCanvas();
+    }
   },
   create: (title, linked) => {
     activeDetailsTab = "notes";
@@ -679,6 +690,14 @@ function bindEvents() {
     onKeyDown: (event) => {
       if (event.defaultPrevented || event.isComposing || els.shortcutGuide.open || els.writingPicker.open ||
         (CSS.supports("selector(:popover-open)") && document.querySelector("#writingPreferences:popover-open"))) return;
+      if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
+          !isTextEditing(event.target) && !commandPaletteOpen && !snapshotPanelOpen &&
+          !presentationMode && !inboxReviewOpen && els.settingsPage.hidden && els.contextMenu.hidden &&
+          (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+        event.preventDefault();
+        moveVisit(event.key === "ArrowLeft" ? -1 : 1);
+        return;
+      }
       if (canvasShortcut(event)) {
         event.preventDefault();
         return;
@@ -706,14 +725,14 @@ function bindEvents() {
       }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        if (noteWorkspaceOpen && !event.shiftKey) openWritingPicker();
-        else if (event.shiftKey) focusQuickCapture();
-        else focusSearch();
+        if (event.shiftKey) focusQuickCapture();
+        else showFinder();
         return;
       }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f" && !isTextEditing(event.target)) {
         event.preventDefault();
-        focusSearch();
+        if (noteWorkspaceOpen) showFinder();
+        else focusSearch();
         return;
       }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z" && !isTextEditing(event.target)) {
@@ -1135,7 +1154,7 @@ function kindIcon(kind: string) {
 
 function updateLibrarySelection() {
   // A selection alone leaves the list order and any loaded pages intact.
-  if (shelf === "recent") return renderThoughtList();
+  if (shelf === "recent" || els.searchInput.value) return renderThoughtList();
   recordVisit();
   for (const row of els.thoughtList.querySelectorAll<HTMLButtonElement>(".thought-row")) {
     row.classList.toggle("active", row.dataset.project === appData.activeProjectId && row.dataset.id === state.selectedId);
@@ -1168,7 +1187,8 @@ function renderThoughtList() {
   more.onclick = appendBatch;
   function appendBatch() {
     more.remove();
-    els.thoughtList.append(...thoughts.slice(offset,offset+100).map(({thought,projectId,project,kind: kindName,inbox}) => {
+    els.thoughtList.append(...thoughts.slice(offset,offset+100).map(match => {
+      const {thought,projectId,project,kind: kindName,inbox} = match;
       const button = document.createElement("button");
       const active = projectId === appData.activeProjectId && thought.id === state.selectedId;
       button.dataset.project = projectId;
@@ -1187,14 +1207,21 @@ function renderThoughtList() {
       text.className = "thought-row-text";
       const name = document.createElement("span");
       name.className = "thought-name";
-      name.textContent = (thought.favorite ? "★ " : "") + thought.title;
+      highlight(name, (thought.favorite ? "★ " : "") + thought.title, match.terms);
       const kind = document.createElement("span");
       kind.className = "thought-kind";
-      kind.textContent = [query || shelf !== "all" ? project : "", inbox ? "Inbox" : ""]
+      kind.textContent = [match.approximate ? "Similar title" : "", query || shelf !== "all" ? project : "", inbox ? "Inbox" : ""]
         .filter(Boolean)
         .join(" · ");
       button.title = [thought.title, kindName, ...thought.tags].join(" · ");
       text.append(name);
+      const hit = passageRange(match);
+      if (hit) {
+        const snippet = document.createElement("span");
+        snippet.className = "result-excerpt";
+        highlight(snippet, excerpt(thought.note, hit, 18), match.terms);
+        text.append(snippet);
+      }
       if (kind.textContent) text.append(kind);
       button.append(dot, text);
       return button;
@@ -3606,6 +3633,15 @@ function focusQuickCapture() {
   els.quickCaptureInput.select();
 }
 
+function showFinder() {
+  closeMoreMenu();
+  closeContextMenu();
+  closeCommandPalette();
+  closeMobilePanels();
+  closeLibraryDrawer();
+  openFinder();
+}
+
 function focusSearch() {
   if (isMobileLayout()) {
     openMobileLibrary({ focusSearch: true });
@@ -3770,12 +3806,16 @@ function getCommandPaletteItems(): CommandPaletteItem[] {
 }
 
 function getJumpCommandItems(query: string): CommandPaletteItem[] {
-  return filterPaletteItems(state.thoughts.slice().sort(compareThoughtsByTitle).map((thought) => ({
-    id: thought.id,
-    title: thought.title,
-    meta: [getKindName(thought.kind), thought.tags[0] ? `#${thought.tags[0]}` : "", isInboxThought(thought.id) ? "inbox" : ""].filter(Boolean).join(" · "),
-    action: () => runPaletteAction(() => selectThought(thought.id)),
-  })), query);
+  return findNotes(appData, state, query, "all", recent, "", false, "all").map(match => ({
+    id: JSON.stringify([match.projectId, match.thought.id]),
+    title: match.thought.title,
+    meta: [match.project, match.kind, ...match.thought.tags.map(t => "#" + t), match.inbox ? "Inbox" : ""]
+      .filter(Boolean).join(" · "),
+    action: () => runPaletteAction(() => {
+      openVisit({ projectId: match.projectId, id: match.thought.id });
+      if (match.inbox && !noteWorkspaceOpen) showSelectedNote();
+    }),
+  }));
 }
 
 function filterPaletteItems(items: CommandPaletteItem[], query: string): CommandPaletteItem[] {
@@ -4571,7 +4611,9 @@ function canvasShortcut(event: KeyboardEvent): boolean {
     else els.graph.blur();
     return true;
   }
-  if (key === "?") {
+  if (key === "/") {
+    showFinder();
+  } else if (key === "?") {
     els.shortcutGuide.showModal();
   } else if (key === "Enter") {
     const parent = id && getParentThoughts(id)[0];
@@ -4593,7 +4635,7 @@ function bindCanvasTools() {
     if (compact && els.alternateViews.parentElement !== els.moreMenu) els.moreMenu.prepend(els.alternateViews);
     else if (!compact && els.alternateViews.parentElement === els.moreMenu) els.presentationButton.before(els.alternateViews);
   }).observe(els.mapStage);
-  els.writeMode.onclick = () => getSelectedThought() ? openNoteWorkspace() : openWritingPicker();
+  els.writeMode.onclick = () => getSelectedThought() ? openNoteWorkspace() : openFinder();
   els.noteWorkspaceTitle.oninput = () => renameSelected(els.noteWorkspaceTitle.value);
   els.noteWorkspaceTitle.onkeydown = event => {
     if (event.key === "Enter" && !event.isComposing) {
@@ -4624,7 +4666,8 @@ function bindCanvasTools() {
     els.shortcutGuide.showModal();
   };
   els.mapNew.onclick = () => startInline(null);
-  els.mapSearch.onclick = focusSearch;
+  els.mapSearch.onclick = showFinder;
+  els.smallSearch.onclick = showFinder;
   els.inlineCancel.onclick = endInline;
   els.inlineThought.onsubmit = event => { event.preventDefault(); commitInline(); };
   els.inlineTitle.oninput = () => {

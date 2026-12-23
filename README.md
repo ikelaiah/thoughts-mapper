@@ -1,12 +1,12 @@
 # Thoughts Mapper
 
-![Version](https://img.shields.io/badge/version-0.15.0-4c7fb8)
+![Version](https://img.shields.io/badge/version-0.16.0-4c7fb8)
 ![Status](https://img.shields.io/badge/status-MVP-2f8f83)
 ![Storage](https://img.shields.io/badge/storage-local--first-206b62)
 ![Stack](https://img.shields.io/badge/stack-TypeScript%20%2B%20Vite-d49436)
 ![Build](https://img.shields.io/badge/build-vite-8067b3)
 
-**Version:** `0.15.0`
+**Version:** `0.16.0`
 
 **A calm, visual second brain for people who want connections without complexity.**
 
@@ -57,7 +57,9 @@ Click a thought to focus the map. Text fields and the note editor keep their own
 | Space / E | Preview / edit its note in the panel |
 | W / I | Write in full screen / investigate connections |
 | Esc | Cancel a title or return from editing |
-| Ctrl/Cmd+K | Search all projects |
+| Ctrl/Cmd+K or / | Find or switch notes |
+| Ctrl/Cmd+F | Search in the library |
+| Alt+Left / Alt+Right | Go back / forward outside text fields |
 | Ctrl/Cmd+Shift+K | Quick capture to Inbox |
 | Ctrl/Cmd+N | Create an independent thought where the browser allows it |
 | Ctrl/Cmd+Enter | Open the full linked note form |
@@ -157,10 +159,16 @@ Click in the note or choose **Format** to reveal the writing tools. The note pan
 
 ## Finding and connecting notes
 
-- Search across projects by title, text, type, tag or project name. Press Ctrl/Cmd+F outside the editor, then use the arrow keys and Enter. Empty search returns to the active project.
+Press **Ctrl/Cmd+K** anywhere or **/** on the map. The finder starts with recently visited notes so you can press **Enter** to return to your previous thought. Use the arrow keys to choose a result. On narrow phones, open **More → Search notes**.
+
+- **Enter** visits the thought in the current workspace. From the map, **Shift+Enter** opens Write. Choose **Read** on a body match to jump straight to the highlighted passage. The highlight clears when you move the cursor or edit.
+- Choose **Connected** to look only at immediate neighbors of the selected thought, including parent, child and related links. You can also narrow results to this project, favorites, recent notes or Inbox.
+- Search ignores case and Latin accents. Quotation marks keep a phrase together. If a single unquoted word of at least four letters has no matches, the finder suggests titles within one edit.
+- Combine filters with ordinary words. Try `project:"Field notes" "slow query"`, `title:Kyoto tag:travel` or `type:idea is:empty`. Other filters include `is:favorite`, `is:inbox` and `is:linked`.
+- Press **Ctrl/Cmd+F** outside the editor to search in the library. Clear the search to browse the current project. **Jump to thought** in the command palette also searches note bodies across projects.
 - Click the star above a title to add a favorite. Favorites travel with the project. Recent shows up to 50 visits in this browser. The arrows beside the star navigate this session, including across projects.
 - Hover over a card to reveal its plus handles. Drag one card onto another to connect them. Drag from a plus handle to choose the relationship by direction. Click a plus to enter a linked title directly. Choose **Add text or change connection** for the full form. On a phone, tap the large **+**. On a keyboard, press Ctrl/Cmd+Enter outside text fields. When the title matches an existing note in the project, Enter links and opens it. Choose **Create a separate note** for an intentional duplicate. Adding draft text also creates a separate note so both versions survive.
-- Open Settings for the violet light theme, dark theme, high contrast and other palettes.
+- Open Settings to choose a colour scheme.
 
 ## 💾 Data Menu
 

@@ -49,7 +49,7 @@
 
         <label class="search-box">
           <svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M18 10a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5"/></svg>
-          <input id="searchInput" type="search" placeholder="Search all projects…" autocomplete="off" />
+          <input id="searchInput" aria-label="Search the library" type="search" placeholder="Search all projects…" autocomplete="off" />
         </label>
 
         <div class="new-actions">
@@ -146,6 +146,7 @@
           <button id="presentationButton" class="toolbar-icon-button" type="button" title="Start presentation mode" aria-label="Start presentation mode" aria-pressed="false">Present</button>
           <button id="moreButton" class="toolbar-icon-button" type="button" title="More map tools" aria-label="More map tools">...</button>
           <div id="moreMenu" class="more-menu" hidden>
+            <button id="smallSearch" type="button">Search notes</button>
             <button id="undoButton" type="button" title="Undo" aria-label="Undo">Undo</button>
             <button id="redoButton" type="button" title="Redo" aria-label="Redo">Redo</button>
             <button id="focusBranch" type="button">Focus on selection</button>
@@ -446,13 +447,33 @@
       </div>
     </section>
 
-    <dialog id="writingPicker" aria-labelledby="writingPickerTitle">
+    <dialog id="writingPicker" closedby="any" aria-labelledby="writingPickerTitle">
       <header><h2 id="writingPickerTitle">Find or create a note</h2>
         <form method="dialog"><button aria-label="Close note finder">×</button></form>
       </header>
-      <input id="writingQuery" type="search" autocomplete="off" aria-label="Find notes or enter a new title" placeholder="Search notes or type a new title…" maxlength="80" autofocus>
-      <div id="writingResults"></div>
+      <div class="finder-query">
+        <svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg>
+        <input id="writingQuery" type="search" enterkeyhint="go" autocomplete="off" aria-label="Search notes or enter a new title" placeholder="Search notes, tags or projects…" aria-controls="writingResults" autofocus>
+      </div>
+      <div id="searchScopes" role="group" aria-label="Filter results">
+        <button type="button" data-scope="all" aria-pressed="true">All</button>
+        <button type="button" data-scope="current">This project</button>
+        <button type="button" data-scope="connected" title="Notes linked directly to the selected thought">Connected</button>
+        <button type="button" data-scope="favorites">Favorites</button>
+        <button type="button" data-scope="recent">Recent</button>
+        <button type="button" data-scope="inbox">Inbox</button>
+      </div>
+      <div class="finder-summary">
+        <span id="searchSummary" role="status"></span>
+        <button type="button" id="searchHelp" aria-expanded="false" aria-controls="searchTips">Search tips</button>
+      </div>
+      <div id="searchTips" hidden>
+        <div>Use quotes for an exact phrase. Combine words and filters.</div>
+        <code>"slow query"</code> <code>project:"Trip plans"</code> <code>title:Kyoto</code> <code>tag:travel</code> <code>type:idea</code> <code>is:empty</code>
+      </div>
+      <div id="writingResults" role="group" aria-label="Matching notes"></div>
       <footer>
+        <span id="searchKeys"></span>
         <button id="createWritingNote" type="button">New in Inbox</button>
         <button id="linkWritingNote" type="button">New linked note</button>
       </footer>
@@ -573,6 +594,8 @@
         <dt>Rename</dt><dd>F2</dd>
         <dt>Preview a note</dt><dd>Space</dd>
         <dt>Edit in the side panel</dt><dd>E</dd>
+        <dt>Find a note</dt><dd>/</dd>
+        <dt>Go back / forward</dt><dd>Alt + ← / →</dd>
         <dt>Write in full screen</dt><dd>W</dd>
         <dt>Investigate connections</dt><dd>I</dd>
         <dt>Find a thought</dt><dd>Ctrl / ⌘ + K</dd>

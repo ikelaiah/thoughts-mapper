@@ -97,6 +97,19 @@ class Table extends WidgetType {
 }
 
 const refresh = StateEffect.define<void>();
+const showMatch = StateEffect.define<{from: number; to: number}>();
+const searchMark = StateField.define({
+  create: () => Decoration.none,
+  update(value, tr) {
+    for (const effect of tr.effects) {
+      if (!effect.is(showMatch)) continue;
+      const {from, to} = effect.value;
+      return Decoration.set([Decoration.mark({class: "search-hit"}).range(from, to)]);
+    }
+    return tr.docChanged || tr.selection ? Decoration.none : value;
+  },
+  provide: field => EditorView.decorations.from(field),
+});
 
 function liveFormatting(options: Options, raw: () => boolean, focused: () => boolean) {
   function decorate(state: EditorState) {
@@ -269,7 +282,7 @@ export function createNoteEditor(host: HTMLElement, options: Options) {
     EditorView.lineWrapping,
     EditorView.contentAttributes.of({ "aria-label": "Edit Markdown", spellcheck: "true" }),
     placeholder("Start writing… Type [[ to link a thought."),
-    formatting,
+    formatting, searchMark,
     autocompletion({
       defaultKeymap: false,
       override: [context => {
@@ -402,6 +415,20 @@ export function createNoteEditor(host: HTMLElement, options: Options) {
         view.requestMeasure();
         positions.restore();
       }
+    },
+    // Search ranges use the original Markdown. CodeMirror normalizes CRLF to LF.
+    // Put a caret at the match so typing never replaces the highlighted text.
+    reveal(range: { from: number; to: number }, original: string) {
+      const doc = view.state.doc;
+      const offset = (pos: number) => original.indexOf("\r") < 0 ? pos :
+        original.slice(0, pos).replace(/\r\n?/g, "\n").length;
+      const from = offset(range.from), to = offset(range.to);
+      requestAnimationFrame(() => {
+        if (view.state.doc !== doc || from >= to || to > doc.length) return;
+        view.dispatch({selection: {anchor: from}, effects: [
+          showMatch.of({from, to}), EditorView.scrollIntoView(from, {y: "center"}),
+        ]});
+      });
     },
     focus() { view.focus(); },
     reset() { positions.reset(); currentId = ""; },

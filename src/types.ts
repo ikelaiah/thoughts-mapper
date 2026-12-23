@@ -10,6 +10,7 @@ export type Thought = {
   kind: string;
   favorite?: boolean;
   mapPosition?: Point;
+  standalone?: boolean;
   note: string;
   tags: string[];
   attachments: ThoughtAttachment[];
@@ -49,6 +50,8 @@ export type MapSettings = {
   background: string;
   calmMode: boolean;
   directOnly?: boolean;
+  depth?: import("./map-exploration").MapDepth;
+  exploration?: import("./map-exploration").Exploration;
   lineThickness: number;
   connectionType: "straight" | "curve";
   lineEndpoint: "floating" | "touching";
@@ -109,6 +112,7 @@ export type NodeBox = {
 };
 
 export type GraphDepthStyle = {
+  branch?: import("./map-exploration").Branch;
   level: number;
   scale: number;
   opacity: number;
@@ -121,7 +125,7 @@ export type StageViewId = "map" | "outline" | "walk";
 export type CreateHandleDirection = "top" | "right" | "bottom" | "left";
 export type PositionMap = Map<string, Point>;
 export type SvgAttrs = Record<string, string | number | boolean>;
-export type AddThoughtOptions = { select?: boolean; center?: boolean; note?: string; position?: Point | null };
+export type AddThoughtOptions = { standalone?: boolean; browse?: boolean; select?: boolean; center?: boolean; note?: string; position?: Point | null };
 export type SelectThoughtOptions = { center?: boolean; browse?: boolean };
 export type CenterOptions = { save?: boolean };
 export type RowOptions = { gap?: number };
@@ -185,7 +189,7 @@ export type AppElements = {
   addConnection: HTMLButtonElement;
   zoomIn: HTMLButtonElement;
   zoomOut: HTMLButtonElement;
-  depthToggle: HTMLButtonElement;
+  depthToggle: HTMLDivElement;
   noteConnections: HTMLElement;
   shortcutCount: HTMLElement;
   leftResizeHandle: HTMLElement;
@@ -207,6 +211,25 @@ export type AppElements = {
   openSelection: HTMLButtonElement;
   createSeparate: HTMLButtonElement;
   noteTitles: HTMLDataListElement;
+  pinLibrary: HTMLButtonElement;
+  mapSearch: HTMLButtonElement;
+  mapNew: HTMLButtonElement;
+  focusBranch: HTMLButtonElement;
+  followSelection: HTMLButtonElement;
+  inlineCancel: HTMLButtonElement;
+  inlineSubmit: HTMLButtonElement;
+  inlineOptions: HTMLButtonElement;
+  previewWrite: HTMLButtonElement;
+  previewClose: HTMLButtonElement;
+  mapProject: HTMLSpanElement;
+  inlineThought: HTMLFormElement;
+  inlineTitle: HTMLInputElement;
+  inlineLabel: HTMLSpanElement;
+  notePeek: HTMLDivElement;
+  peekTitle: HTMLHeadingElement;
+  peekBody: HTMLDivElement;
+  mapHelp: HTMLButtonElement;
+  shortcutGuide: HTMLDialogElement;
   backButton: HTMLButtonElement;
   forwardButton: HTMLButtonElement;
   referencesList: HTMLElement;

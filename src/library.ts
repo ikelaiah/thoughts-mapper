@@ -31,7 +31,7 @@ export function findNotes(data: AppData, live: ProjectState, query: string, shel
     const connected = new Set(state.links.flatMap(l => [l.from,l.to]));
     const kinds = new Map(state.kinds.map(k => [k.id,k.name]));
     for (const thought of state.thoughts) {
-      const inbox = !connected.has(thought.id);
+      const inbox = !thought.standalone && !connected.has(thought.id);
       if ((inboxOnly && !inbox) || (tag && !thought.tags.includes(tag))) continue;
       if (shelf === "favorites" && !thought.favorite) continue;
       const rank = shelf === "recent" ? recent.findIndex(v => sameVisit(v,{projectId:project.id,id:thought.id})) : 0;

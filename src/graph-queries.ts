@@ -134,15 +134,14 @@ export function createGraphQueries(getState: () => ProjectState) {
   };
 
   const isInboxThought = (id: string): boolean => {
-    // Inbox membership is derived, not persisted: a thought stays in the inbox
-    // until its first connection is created.
-    return !getState().links.some((link) => link.from === id || link.to === id);
+    // Only explicit canvas placements can be visible without a link.
+    return !getThought(id)?.standalone && !getState().links.some((link) => link.from === id || link.to === id);
   };
 
   function byConnection(connected: boolean) {
     const {thoughts, links} = getState();
     const placed = new Set(links.flatMap(link => [link.from,link.to]));
-    return thoughts.filter(t => placed.has(t.id) === connected);
+    return thoughts.filter(t => (t.standalone || placed.has(t.id)) === connected);
   }
   const getGraphThoughts = () => byConnection(true);
   const getInboxThoughts = () => byConnection(false);

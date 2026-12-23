@@ -443,6 +443,26 @@ export function renderGraphView(ctx: GraphRenderContext): void {
         const y = titleLines.length > 1 ? index * 21 - 10 : showKindLabel ? 12 : 1;
         group.append(svg("text", { class: "node-title", y }, text));
       });
+      const branch = depthStyle?.branch;
+      if (branch) {
+        const label = branch.open ? "Collapse branch" : branch.count
+          ? "Show " + branch.count + " more" : "Keep shared thoughts visible through this branch";
+        const labelText = branch.open ? "−" : branch.count ? String(branch.count) : "↗";
+        const toggle = svg("g", {
+          class: "branch-toggle " + (branch.open ? "open" : "closed"),
+          transform: "translate(" + (nodeWidth / 2 - 5) + " " + (-nodeHeight / 2 + 3) + ")",
+          "data-id": thought.id,
+          role: "button", tabindex: "0", "aria-label": label + " · " + thought.title,
+          "aria-expanded": String(branch.open),
+        });
+        toggle.append(
+          svg("title", {}, label),
+          svg("circle", { r: 18, fill: "transparent" }),
+          svg("rect", { x: -Math.max(12, labelText.length * 4 + 5), y: -12, width: Math.max(24, labelText.length * 8 + 10), height: 24, rx: 12 }),
+          svg("text", { y: 4.5, "text-anchor": "middle" }, labelText),
+        );
+        group.append(toggle);
+      }
       if (showCreateHandles) {
         const handleGap = NODE_CREATE_HANDLE_GAP;
         const handles = [

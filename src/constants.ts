@@ -135,6 +135,7 @@ export const seedState: ProjectState = {
     theme: "light",
     background: "pastel-mint",
     calmMode: true,
+    depth: 2,
     lineThickness: 1.5,
     connectionType: "curve",
     lineEndpoint: "touching",

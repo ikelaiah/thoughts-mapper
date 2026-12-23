@@ -169,11 +169,13 @@ export function sanitizeState(nextState: unknown): ProjectState {
     ? stringOrEmpty(source.defaultKindId)
     : kinds[0]?.id || DEFAULT_KIND_ID;
 
+  const depth = sourceSettings.depth;
   const settings: MapSettings = {
     theme: ["light", "dark"].includes(stringOrEmpty(sourceSettings.theme)) ? stringOrEmpty(sourceSettings.theme) : "light",
     background: backgroundIds.includes(stringOrEmpty(sourceSettings.background))
       ? stringOrEmpty(sourceSettings.background)
       : "calm",
+    ...(depth === 1 || depth === 2 || depth === 3 || depth === "all" ? {depth} : {}),
     ...(sourceSettings.directOnly === true ? { directOnly: true } : {}),
     calmMode: typeof sourceSettings.calmMode === "boolean" ? sourceSettings.calmMode : true,
     lineThickness: clamp(Number(sourceSettings.lineThickness) || 1.5, 1, 8),
@@ -202,6 +204,7 @@ export function sanitizeState(nextState: unknown): ProjectState {
       kind: kinds.some((item) => item.id === kind) ? kind : defaultKindId,
       ...(finiteNumber(position?.x) && finiteNumber(position?.y)
         ? { mapPosition: { x: position.x, y: position.y } } : {}),
+      ...(thought.standalone === true ? {standalone: true} : {}),
       ...(thought.favorite === true ? {favorite: true} : {}),
       note: String(thought.note || ""),
       tags: normalizeTags(thought.tags),
@@ -213,6 +216,18 @@ export function sanitizeState(nextState: unknown): ProjectState {
   });
 
   const ids = new Set(thoughts.map((thought) => thought.id));
+  const exploration = asRecord(sourceSettings.exploration);
+  if (typeof exploration?.root === "string" && ids.has(exploration.root)) {
+    const validIds = (value: unknown) => Array.isArray(value)
+      ? [...new Set(value.filter(id => typeof id === "string" && ids.has(id)))] : [];
+    settings.exploration = {
+      root: exploration.root,
+      ...(typeof exploration.layoutRoot === "string" && ids.has(exploration.layoutRoot)
+        ? {layoutRoot: exploration.layoutRoot} : {}),
+      expanded: validIds(exploration.expanded),
+      collapsed: validIds(exploration.collapsed),
+    };
+  }
   const links: Link[] = sourceLinks
     .filter((value) => {
       const link = asRecord(value) || {};

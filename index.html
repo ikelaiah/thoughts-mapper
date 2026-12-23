@@ -15,7 +15,8 @@
             <h1>Thoughts Mapper</h1>
             <p id="saveState">Ready</p>
           </div>
-          <button id="libraryCloseButton" class="mobile-panel-close" type="button" aria-label="Close library">x</button>
+          <button id="pinLibrary" type="button" aria-label="Pin library" title="Pin library" aria-pressed="false"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M9 3h6m-5 0v6l-4 5v1h12v-1l-4-5V3m-2 12v6"/></svg></button>
+          <button id="libraryCloseButton" class="mobile-panel-close" type="button" aria-label="Close library">×</button>
         </header>
 
         <div class="project-controls collapsed" id="projectControls" aria-label="Projects">
@@ -52,7 +53,7 @@
 
         <div class="new-actions">
           <button id="newNote" type="button" title="Create a linked note (Ctrl+Enter)"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg> New note</button>
-          <button id="captureToggle" aria-expanded="false" aria-label="Quick capture to inbox" title="Quick capture to inbox (Ctrl+K)" aria-controls="quickCaptureForm"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M3 14l3-9h12l3 9v5H3zM3 14h5l2 2h4l2-2h5"/></svg></button>
+          <button id="captureToggle" aria-expanded="false" aria-label="Quick capture to inbox" title="Quick capture to inbox (Ctrl+Shift+K)" aria-controls="quickCaptureForm"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M3 14l3-9h12l3 9v5H3zM3 14h5l2 2h4l2-2h5"/></svg></button>
         </div>
         <form hidden id="quickCaptureForm" class="quick-add">
           <input id="quickCaptureInput" type="text" maxlength="80" placeholder="Capture a thought..." autocomplete="off" />
@@ -128,20 +129,26 @@
         </div>
         <div class="stage-toolbar" aria-label="Map tools">
           <button id="sidebarToggleButton" class="toolbar-icon-button" type="button" title="Hide thoughts sidebar" aria-label="Hide thoughts sidebar">Menu</button>
+          <span id="mapProject"></span>
+          <button id="mapSearch" type="button" aria-label="Search all projects" title="Search all projects (Ctrl+K)"><svg class="ui-icon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><span>Search</span></button>
           <button id="detailsToggleButton" class="toolbar-icon-button" type="button" title="Hide thought details" aria-label="Hide thought details">Details</button>
           <div class="stage-view-switch" role="tablist" aria-label="Stage view">
             <button id="mapViewButton" class="active" type="button" role="tab" aria-selected="true"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 14h6v6h-6zM7 10v7h7"/></svg>Map</button>
             <button id="outlineViewButton" type="button" role="tab" aria-selected="false"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/></svg>Outline</button>
             <button id="walkViewButton" type="button" role="tab" aria-selected="false"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 16a3 3 0 1 0 .01 0M18 2a3 3 0 1 0 .01 0M9 19h7a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7"/></svg>Walk</button>
           </div>
+          <button id="mapNew" type="button" title="New independent thought (Ctrl+N)" aria-label="New thought"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg><span>New thought</span></button>
           <button id="presentationButton" class="toolbar-icon-button" type="button" title="Start presentation mode" aria-label="Start presentation mode" aria-pressed="false">Present</button>
           <button id="moreButton" class="toolbar-icon-button" type="button" title="More map tools" aria-label="More map tools">...</button>
           <div id="moreMenu" class="more-menu" hidden>
             <button id="undoButton" type="button" title="Undo" aria-label="Undo">Undo</button>
             <button id="redoButton" type="button" title="Redo" aria-label="Redo">Redo</button>
+            <button id="focusBranch" type="button">Focus on selection</button>
+            <button id="followSelection" type="button">Follow direct links</button>
             <button id="centerButton" type="button" title="Center thought" aria-label="Center thought">Center thought</button>
             <button id="arrangeButton" type="button" title="Restore automatic placement for the visible map">Auto-arrange</button>
             <button id="resetButton" type="button" title="Reset camera to default zoom and origin" aria-label="Reset camera to default zoom and origin">Reset view</button>
+            <button id="mapHelp" type="button">Map shortcuts</button>
             <button id="settingsMenuButton" class="mobile-menu-only" type="button" title="Open settings" aria-label="Open settings">Settings</button>
           </div>
         </div>
@@ -149,13 +156,30 @@
           <button id="openSelection" type="button"></button>
         </div>
         <div class="zoom-tools" role="group" aria-label="Map zoom">
-          <button id="depthToggle" aria-label="Show all connected notes" aria-pressed="true">Connected</button>
+          <div id="depthToggle" role="group" aria-label="Visible levels">
+            <span>Depth</span>
+            <button type="button" data-depth="1" aria-label="1 level" title="Show one level">1</button>
+            <button type="button" data-depth="2" aria-label="2 levels" title="Show two levels">2</button>
+            <button type="button" data-depth="3" aria-label="3 levels" title="Show three levels">3</button>
+            <button type="button" data-depth="all" title="Show all connected thoughts">All</button>
+          </div>
           <button id="zoomOut" aria-label="Zoom out"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
           <output id="zoomFactor" class="zoom-factor" aria-label="Zoom 100%" title="Zoom 100%">100%</output>
           <button id="zoomIn" aria-label="Zoom in"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
           <button id="fitButton" class="toolbar-icon-button" type="button" title="Fit map" aria-label="Fit map">Fit</button>
         </div>
-        <svg id="graph" role="img" aria-label="Visual thought graph">
+        <form id="inlineThought" hidden autocomplete="off">
+          <div><span id="inlineLabel"></span><button id="inlineCancel" type="button" aria-label="Cancel" title="Cancel (Esc)">×</button></div>
+          <div><input id="inlineTitle" maxlength="80" placeholder="Thought title" aria-label="Thought title on map" required><button type="submit" id="inlineSubmit" title="Save thought (Enter)" aria-label="Save thought"><svg class="ui-icon" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></button></div>
+          <button id="inlineOptions" type="button">Add text or change connection…</button>
+        </form>
+        <div id="notePeek" role="dialog" aria-labelledby="peekTitle" hidden>
+          <button id="previewClose" type="button" aria-label="Close preview">×</button>
+          <h2 id="peekTitle"></h2>
+          <div id="peekBody"></div>
+          <button type="button" id="previewWrite">Edit note</button>
+        </div>
+        <svg id="graph" tabindex="0" role="group" aria-label="Thought map. Tab adds a child, Enter adds a sibling, E edits a note.">
           <rect id="graphBackground" width="100%" height="100%" />
           <g id="viewport">
             <g id="linksLayer"></g>
@@ -193,7 +217,7 @@
             </div>
           </div>
         </section>
-        <div id="stagePrompt" class="stage-prompt" hidden>Select a thought, or press Ctrl+K to capture.</div>
+        <div id="stagePrompt" class="stage-prompt" hidden>Double-click the map or choose + to create a thought.</div>
       </main>
 
       <div id="rightResizeHandle" class="panel-resize-handle right-resize" role="separator" aria-label="Resize details panel" aria-orientation="vertical" tabindex="0"></div>
@@ -407,7 +431,7 @@
       <button type="submit">Add</button>
       <button id="mobileCaptureCancelButton" class="mobile-capture-close" type="button" aria-label="Close capture">x</button>
     </form>
-    <button id="mobileCaptureButton" class="mobile-fab" type="button" aria-label="New note">+</button>
+    <button id="mobileCaptureButton" class="mobile-fab" type="button" aria-label="New thought">+</button>
 
     <section id="inboxReviewPanel" class="inbox-review" hidden aria-label="Inbox review">
       <header>
@@ -481,6 +505,24 @@
       </div>
     </section>
 
+    <dialog id="shortcutGuide" aria-labelledby="guideTitle">
+      <form method="dialog"><button aria-label="Close shortcuts">×</button></form>
+      <h2 id="guideTitle">Map shortcuts</h2>
+      <p>Click a card to select it. Double-click to focus on its connections.</p>
+      <dl>
+        <dt>New independent thought</dt><dd>Double-click empty space</dd>
+        <dt>Add a child</dt><dd>Tab</dd>
+        <dt>Add a parent</dt><dd>Shift + Tab</dd>
+        <dt>Add a sibling</dt><dd>Enter</dd>
+        <dt>Rename</dt><dd>F2</dd>
+        <dt>Preview a note</dt><dd>Space</dd>
+        <dt>Write a note</dt><dd>E</dd>
+        <dt>Find a thought</dt><dd>Ctrl / ⌘ + K</dd>
+        <dt>Capture to Inbox</dt><dd>Ctrl / ⌘ + Shift + K</dd>
+        <dt>Cancel or return to map</dt><dd>Esc</dd>
+      </dl>
+      <p>Choose a number on a card to reveal more thoughts, or − to fold the branch. A ↗ keeps a shared path open.</p>
+    </dialog>
     <div id="contextMenu" class="context-menu" hidden>
       <form id="nodeCreateForm" class="context-form">
         <div class="context-title" id="createLabel">New note</div>

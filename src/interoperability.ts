@@ -302,6 +302,7 @@ function readMarkdown(file: TextFile, index: number) {
     note: own || field("title") ? text : text.replace(/^# .+(?:\r?\n|$)/,"").trim(),
     tags:normalizeTags(tags), attachments:own ? meta.attachments : [],
     favorite:own && meta.favorite === true, updatedAt:own ? meta.updatedAt : new Date().toISOString(),
+    ...(own && meta.standalone === true ? {standalone:true} : {}),
     mapPosition: own ? meta.mapPosition : undefined,
     x:own ? meta.x : (index%4)*250-375, y:own ? meta.y : Math.floor(index/4)*180,
   };

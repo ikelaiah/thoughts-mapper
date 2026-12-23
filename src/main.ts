@@ -1,3 +1,4 @@
+import { nextCard, touchPair, zoomView } from "./map-interaction";
 import { renderInvestigation, type Route } from "./investigation";
 import { bindWritingPicker } from "./writing-picker";
 import { exploreMap, mapDepth, setBranch, type Exploration, type MapDepth } from "./map-exploration";
@@ -169,6 +170,8 @@ let panelWidths: Record<PanelSide, number> = {
   right: readPanelWidth("right"),
 };
 let panelResize: { side: PanelSide; startX: number; startWidth: number; pointerId: number; handle: HTMLElement } | null = null;
+const touches = new Map<number, Point>();
+let pinch: { start: ReturnType<typeof touchPair>; view: ViewState } | null = null;
 let pointerMode: PointerMode | null = null;
 let pointerStart: PointerStart | null = null;
 let focusAnimation: number | null = null;
@@ -410,6 +413,7 @@ async function init() {
   bindEvents();
   bindWorkspaceTools();
   bindCanvasTools();
+  bindNoteSheet();
   bindLibrary();
   syncResponsiveLayout();
   measureGraph();
@@ -2025,6 +2029,7 @@ function renderViewport() {
   const { x, y, scale } = state.view;
   els.viewport.setAttribute("transform", "translate(" + (graphRect.width / 2 + x) + " " + (graphRect.height / 2 + y) + ") scale(" + scale + ")");
   const zoomPercent = Math.round(state.view.scale * 100);
+  if (els.zoomFactor.value === zoomPercent + "%") return;
   const zoomLabel = `Zoom ${zoomPercent}%`;
   els.zoomFactor.value = `${zoomPercent}%`;
   els.zoomFactor.setAttribute("aria-label", zoomLabel);
@@ -2046,7 +2051,7 @@ function renderGraph(highlightsOnly = false) {
   els.followSelection.hidden = !isCalmMode();
   els.arrangeButton.hidden = directView();
   renderViewport();
-  renderGraphView({
+  const branch = renderGraphView({
     highlightsOnly: highlightsOnly && connected && !!focusPositions && renderedPositions === focusPositions,
     state,
     els,
@@ -2084,6 +2089,13 @@ function renderGraph(highlightsOnly = false) {
     }
   }
   renderedPositions = focusPositions;
+  const selected = getSelectedThought();
+  let status = selected ? selected.title + " · " + getKindName(selected.kind) : "No thought selected";
+  if (branch) {
+    status += branch.open ? ". Branch expanded" : ". Branch collapsed";
+    if (!branch.open && branch.count) status += ", " + branch.count + " hidden";
+  }
+  if (els.mapStatus.textContent !== status) els.mapStatus.textContent = status;
 }
 
 function getNodeBox(id) {
@@ -4363,6 +4375,40 @@ function refreshGraphAfterPanelChange() {
   renderGraph();
 }
 
+function expandSheet(expanded: boolean) {
+  els.appShell.classList.toggle("sheet-expanded", expanded);
+  els.sheetGrip.setAttribute("aria-expanded", String(expanded));
+  els.sheetGrip.setAttribute("aria-label", expanded ? "Shrink note panel" : "Expand note panel");
+}
+
+function bindNoteSheet() {
+  const grip = els.sheetGrip;
+  const expanded = () => els.appShell.classList.contains("sheet-expanded");
+  let start: number | null = null;
+  let swiped = false;
+  grip.onpointerdown = event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    swiped = false;
+    start = event.clientY;
+    grip.setPointerCapture(event.pointerId);
+  };
+  grip.onpointercancel = () => { start = null; };
+  grip.onpointerup = event => {
+    if (!event.isPrimary || start === null) return;
+    const dy = event.clientY - start;
+    start = null;
+    if (Math.abs(dy) < 30) return;
+    swiped = true;
+    if (dy > 0 && !expanded()) {
+      closeMobilePanels();
+      focusCanvas();
+    } else expandSheet(dy < 0);
+  };
+  grip.onclick = event => {
+    if (!swiped || event.detail === 0) expandSheet(!expanded());
+  };
+}
+
 function renderPanelState() {
   const mobile = isMobileLayout();
   els.appShell.classList.toggle("sidebar-hidden", !mobile && (sidebarHidden || !libraryPinned));
@@ -4376,6 +4422,8 @@ function renderPanelState() {
   els.appShell.classList.toggle("presentation-mode", presentationMode);
   els.appShell.classList.toggle("mobile-library-open", mobile && mobileLibraryOpen);
   els.appShell.classList.toggle("mobile-details-open", mobile && mobileDetailsOpen);
+  if (!mobile || !mobileDetailsOpen) expandSheet(false);
+  els.mapStage.inert = mobile && (mobileLibraryOpen || mobileDetailsOpen);
   els.mobileScrim.hidden = !(mobile && (mobileLibraryOpen || mobileDetailsOpen));
 
   setToolbarIcon(els.sidebarToggleButton, "menu", mobile
@@ -4575,6 +4623,21 @@ function closePeek() {
   focusCanvas();
 }
 
+function moveSelection(key: string, id: string | null) {
+  const positions = getVisualPositions();
+  const visible: PositionMap = new Map();
+  for (const card of els.nodesLayer.querySelectorAll<SVGGElement>(".node[data-id]")) {
+    const cardId = card.dataset.id;
+    if (positions.has(cardId) && !graphEffects.dimThoughts.has(cardId)) visible.set(cardId, positions.get(cardId));
+  }
+  const origin = visible.get(id);
+  const next = origin ? nextCard(key, origin, visible) : visible.keys().next().value;
+  if (!next) return;
+  clearHoverThought();
+  selectThought(next, {browse: true});
+  focusCanvas();
+}
+
 function canvasShortcut(event: KeyboardEvent): boolean {
   if (stageView !== "map" || presentationMode || noteWorkspaceOpen || snapshotPanelOpen || commandPaletteOpen ||
       !els.settingsPage.hidden || inboxReviewOpen || !els.contextMenu.hidden || mobileLibraryOpen || mobileDetailsOpen) return false;
@@ -4605,6 +4668,21 @@ function canvasShortcut(event: KeyboardEvent): boolean {
   }
   if (target !== els.graph && target !== document.body) return false;
   const id = getGraphFocusId();
+  if (target === els.graph && !pointerMode && !pinch) {
+    if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key)) {
+      moveSelection(key, id);
+      return true;
+    }
+    if (id && key.toLowerCase() === "b") {
+      if (!event.repeat && connectedView()) toggleBranch(id);
+      return true;
+    }
+    if (key === "+" || key === "=" || key === "-" || key === "0") {
+      if (key === "0") els.fitButton.click();
+      else zoomMap(key === "-" ? 1 / 1.1 : 1.1, 0, 0);
+      return true;
+    }
+  }
   if (key === "Escape") {
     if (moreMenuOpen || (!sidebarHidden && !libraryPinned)) return false;
     if (!detailsHidden && !isMobileLayout()) toggleDetailsPanel();
@@ -4710,8 +4788,41 @@ function closeLibraryDrawer() {
   renderPanelState();
 }
 
+function currentPair() {
+  const [a, b] = touches.values();
+  const pair = touchPair(a, b);
+  const rect = els.graph.getBoundingClientRect();
+  pair.x -= rect.left + graphRect.width / 2;
+  pair.y -= rect.top + graphRect.height / 2;
+  return pair;
+}
+
 function onPointerDown(event: PointerEvent) {
-  if (!event.isPrimary) return;
+  if (event.pointerType === "touch") {
+    if (!event.isPrimary && !touches.size) return;
+    // A new primary contact starts a fresh sequence even after lost capture.
+    if (event.isPrimary) {
+      touches.clear();
+      pinch = null;
+    }
+    els.graph.setPointerCapture(event.pointerId);
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (touches.size > 1) {
+      event.preventDefault();
+      if (touches.size > 2) return;
+      stopZoomAnimation();
+      clearCardDrag();
+      clearCreateHandlePreview();
+      clearHoverThought();
+      pointerMode = null;
+      pointerStart = null;
+      contextAnchorId = null;
+      lastTap = null;
+      pinch = { start: currentPair(), view: { ...state.view } };
+      return;
+    }
+  }
+  if (!event.isPrimary || pinch) return;
   clearCardDrag();
   if (!directView()) stopFocusAnimation();
   closeContextMenu();
@@ -4719,8 +4830,15 @@ function onPointerDown(event: PointerEvent) {
   if (event.button !== 0) return;
   event.preventDefault();
   focusCanvas();
-  els.graph.setPointerCapture(event.pointerId);
+  if (event.pointerType !== "touch") els.graph.setPointerCapture(event.pointerId);
   const branch = getClosestElement(event.target, ".branch-toggle");
+  const link = getClosestElement(event.target, ".link-group");
+  // Wait for touch release before activating a control. Another finger may
+  // arrive, or the user may be panning from a line on a crowded map.
+  if (event.pointerType === "touch" && (branch || link)) {
+    startPan(event, () => branch ? toggleBranch(branch.dataset.id) : selectLink(link.dataset.linkId));
+    return;
+  }
   if (branch?.dataset.id) {
     toggleBranch(branch.dataset.id);
     return;
@@ -4744,7 +4862,6 @@ function onPointerDown(event: PointerEvent) {
     return;
   }
 
-  const link = getClosestElement(event.target, ".link-group");
   if (link) {
     selectLink(link.dataset.linkId);
     pointerMode = null;
@@ -4761,7 +4878,11 @@ function onPointerDown(event: PointerEvent) {
   }
 
   selectedLinkId = null;
-  pointerMode = { type: "pan" };
+  startPan(event);
+}
+
+function startPan(event: PointerEvent, tap?: () => void) {
+  pointerMode = { type: "pan", tap };
   pointerStart = {
     clientX: event.clientX,
     clientY: event.clientY,
@@ -4776,7 +4897,15 @@ function dropTarget(event: PointerEvent) {
 }
 
 function onPointerMove(event: PointerEvent) {
-  if (!event.isPrimary) return;
+  if (touches.has(event.pointerId)) {
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pinch && touches.size === 2) {
+      const pair = currentPair();
+      const { start, view } = pinch;
+      applyZoom(zoomView(view, pair.distance / start.distance, start, pair));
+    }
+  }
+  if (pinch || !event.isPrimary) return;
   if (pointerMode?.type === "node") {
     const { id, startX, startY } = pointerMode;
     const dx = event.clientX - startX;
@@ -4828,8 +4957,18 @@ function doubleTap(event: PointerEvent, id: string | null) {
 }
 
 function onPointerUp(event: PointerEvent) {
-  if (!event.isPrimary) return;
+  if (touches.delete(event.pointerId) && pinch) {
+    // Ignore the final finger until it lifts. It must not become a tap or drop.
+    if (touches.size === 2) pinch = { start: currentPair(), view: { ...state.view } };
+    if (!touches.size) {
+      pinch = null;
+      persistState();
+    }
+    return;
+  }
+  if (!event.isPrimary || pinch) return;
   if (event.type === "pointercancel") {
+    lastTap = null;
     clearCreateHandlePreview();
   } else if (pointerMode?.type === "node") {
     const { id, startX, startY } = pointerMode;
@@ -4867,9 +5006,11 @@ function onPointerUp(event: PointerEvent) {
       contextAnchorId = null;
     }
   } else if (pointerMode?.type === "pan") {
-    if (pointerStart && Math.hypot(event.clientX - pointerStart.clientX, event.clientY - pointerStart.clientY) < 6 &&
-        doubleTap(event, null) && !presentationMode) {
-      startInline(null, "related", clientPointToGraph(event.clientX, event.clientY));
+    if (pointerStart && Math.hypot(event.clientX - pointerStart.clientX, event.clientY - pointerStart.clientY) < 6) {
+      if (pointerMode.tap) pointerMode.tap();
+      else if (doubleTap(event, null) && !presentationMode) {
+        startInline(null, "related", clientPointToGraph(event.clientX, event.clientY));
+      }
     }
     persistState();
   }
@@ -4879,6 +5020,10 @@ function onPointerUp(event: PointerEvent) {
 }
 
 function onGraphContextMenu(event) {
+  if (pinch) {
+    event.preventDefault();
+    return;
+  }
   const link = event.target.closest(".link-group");
   if (link) {
     event.preventDefault();
@@ -5249,19 +5394,25 @@ function onWheel(event) {
   zoomMap(event.deltaY > 0 ? 0.9 : 1.1, sx, sy);
 }
 
-function zoomMap(factor: number, sx: number, sy: number) {
+function stopZoomAnimation() {
   const interrupted = focusAnimation && directView();
   stopFocusAnimation();
-  if (interrupted) focusPositions = computeFocusPositions();
+  if (interrupted) {
+    focusPositions = computeFocusPositions();
+    renderGraph();
+  }
+}
+
+function applyZoom(view: ViewState) {
   const previous = state.view.scale;
-  const next = clamp(previous * factor, Math.min(0.35, previous), 2.1);
-  const worldX = (sx - state.view.x) / previous;
-  const worldY = (sy - state.view.y) / previous;
-  state.view.scale = next;
-  state.view.x = sx - worldX * next;
-  state.view.y = sy - worldY * next;
-  if (interrupted || (!isCalmMode() && (previous >= 1.2) !== (next >= 1.2))) renderGraph();
+  state.view = view;
+  if (!isCalmMode() && (previous >= 1.2) !== (view.scale >= 1.2)) renderGraph();
   else renderViewport();
+}
+
+function zoomMap(factor: number, sx: number, sy: number) {
+  stopZoomAnimation();
+  applyZoom(zoomView(state.view, factor, { x: sx, y: sy }));
   persistState();
 }
 

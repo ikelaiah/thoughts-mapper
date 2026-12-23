@@ -84,6 +84,8 @@ export function collectAppElements(root: ParentNode = document): AppElements {
     searchTips: required("#searchTips"),
     searchSummary: required("#searchSummary"),
     searchKeys: required("#searchKeys"),
+    mapStatus: required("#mapStatus"),
+    sheetGrip: required("#sheetGrip"),
     backButton: required("#backButton"),
     forwardButton: required("#forwardButton"),
     referencesList: required("#referencesList"),

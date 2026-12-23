@@ -605,3 +605,86 @@ body[data-background="high-contrast"] .node .node-shell { stroke-width: 2; }
 #traceText pre { white-space: pre-wrap; }
 #traceText p { margin-bottom: .45em; }
 .app-shell.presentation-mode .stage-toolbar > #alternateViews { display: none; }
+
+.screen-reader {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+#graph:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+button:focus-visible, summary:focus-visible, [role="separator"]:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ambient-layer, .ambient-layer *, .ambient-layer::before, .ambient-layer::after {
+    animation: none !important;
+  }
+  #graph * { animation-duration: 0.01ms !important; }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (max-width: 980px) {
+  .right-panel {
+    overscroll-behavior: contain;
+    border-radius: 20px 20px 0 0;
+    padding-top: 0;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  }
+  .sheet-expanded .right-panel {
+    height: calc(100dvh - max(8px, env(safe-area-inset-top)));
+    max-height: none;
+  }
+  .mobile-sheet-bar {
+    position: sticky;
+    z-index: 15;
+    top: 0;
+    display: grid;
+    place-items: center;
+    flex: none;
+    height: 28px;
+    background: var(--panel);
+  }
+  .note-actions {
+    position: sticky;
+    top: 28px;
+    z-index: 14;
+    background: var(--panel);
+  }
+  .right-panel { scroll-padding-top: 80px; }
+  #sheetGrip {
+    display: grid;
+    place-items: center;
+    width: 110px;
+    height: 28px;
+    min-height: 28px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    touch-action: none;
+    cursor: ns-resize;
+  }
+  #sheetGrip::before {
+    content: "";
+    width: 44px;
+    height: 5px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--muted) 55%, var(--panel));
+  }
+  .mobile-sheet-bar #detailsCloseButton {
+    position: absolute;
+    right: 0;
+    top: 30px;
+    background: var(--panel);
+    width: 40px;
+    height: 40px;
+    font-size: 22px;
+  }
+}

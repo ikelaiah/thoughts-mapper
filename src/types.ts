@@ -137,7 +137,7 @@ export type MobileLibraryOptions = { focusSearch?: boolean };
 export type PointerMode =
   | { type: "node"; id: string; startX:number; startY:number }
   | { type: "create-handle"; id: string; relation: LinkRelation; direction: CreateHandleDirection; startX: number; startY: number }
-  | { type: "pan" };
+  | { type: "pan"; tap?: () => void };
 
 export type PointerStart = {
   clientX: number;
@@ -252,6 +252,8 @@ export type AppElements = {
   searchTips: HTMLDivElement;
   searchSummary: HTMLSpanElement;
   searchKeys: HTMLSpanElement;
+  mapStatus: HTMLDivElement;
+  sheetGrip: HTMLButtonElement;
   backButton: HTMLButtonElement;
   forwardButton: HTMLButtonElement;
   referencesList: HTMLElement;

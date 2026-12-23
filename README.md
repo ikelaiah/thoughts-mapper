@@ -1,12 +1,12 @@
 # Thoughts Mapper
 
-![Version](https://img.shields.io/badge/version-0.16.0-4c7fb8)
+![Version](https://img.shields.io/badge/version-0.17.0-4c7fb8)
 ![Status](https://img.shields.io/badge/status-MVP-2f8f83)
 ![Storage](https://img.shields.io/badge/storage-local--first-206b62)
 ![Stack](https://img.shields.io/badge/stack-TypeScript%20%2B%20Vite-d49436)
 ![Build](https://img.shields.io/badge/build-vite-8067b3)
 
-**Version:** `0.16.0`
+**Version:** `0.17.0`
 
 **A calm, visual second brain for people who want connections without complexity.**
 
@@ -45,12 +45,17 @@ For example, start at *API timeout*, choose **Investigate**, then follow *Databa
 
 **Capture first.** Independent thoughts created on the canvas stay on the map. Use the Inbox button beside **New note** in the library for loose thoughts that should stay off the canvas.
 
+**On a phone or tablet.** Pinch to zoom around the point between your fingers. Drag empty space to pan. Tap the selected card to open its note, then tap the top handle or swipe up on it to expand the panel. Swipe down on the handle to shrink it, then again to return to the map.
+
 ### Canvas shortcuts
 
 Click a thought to focus the map. Text fields and the note editor keep their own typing controls.
 
 | Key | Action |
 | --- | --- |
+| Arrow keys | Select the next visible card in that direction |
+| B | Expand or collapse the selected branch in the connected map |
+| + / − / 0 | Zoom in, zoom out or fit the map |
 | Tab / Shift+Tab | Add a child / parent |
 | Enter | Add a sibling under the first parent, or a related thought when there is no parent |
 | F2 | Rename the selected card |

@@ -120,7 +120,7 @@ function updateLayer(layer: SVGGElement, next: SVGElement[], incremental: boolea
   }
 }
 
-export function renderGraphView(ctx: GraphRenderContext): void {
+export function renderGraphView(ctx: GraphRenderContext) {
   const {
     state,
     els,
@@ -206,7 +206,13 @@ export function renderGraphView(ctx: GraphRenderContext): void {
 
   const visibleThoughts = getGraphRenderThoughts().filter(t => !shouldHideThought(t.id));
   const byId = new Map(visibleThoughts.map(t => [t.id, t]));
-  const bounds = new Map(visibleThoughts.map(t => {
+  // A highlight pass uses the same positions and card dimensions. A route
+  // can still reveal obstacles, so invalidate all detours if visibility changed.
+  const reusePaths = ctx.highlightsOnly && !graphEffects.dimThoughts.size &&
+    !graphEffects.leavingLinks.length && previousNodes.size === byId.size &&
+    visibleThoughts.every(t => previousNodes.has(t.id)) &&
+    state.links.every(link => !byId.has(link.from) || !byId.has(link.to) || previousLinks.has(link.id));
+  const bounds = new Map((reusePaths ? [] : visibleThoughts).map(t => {
     const {x,y} = positions.get(t.id) || t;
     const {width,height} = getStyledNodeBox(t.id);
     return [t.id, {x,y,width,height}];
@@ -219,25 +225,12 @@ export function renderGraphView(ctx: GraphRenderContext): void {
       const to = byId.get(link.to);
       if (!from || !to) return null;
       if (shouldHideThought(link.from) || shouldHideThought(link.to)) return null;
-      const fromPos = positions.get(from.id) || from;
-      const toPos = positions.get(to.id) || to;
       const isActiveLink = link.from === state.selectedId || link.to === state.selectedId;
       const isSelectedLink = link.id === selectedLinkId;
       const isFocusLink = visibleFocusIds.has(link.from) && visibleFocusIds.has(link.to);
       const isPreviewLink = Boolean(previewId && previewIds.has(link.from) && previewIds.has(link.to));
       const isAppearing = effect === "appearing";
       const isLeaving = effect === "leaving";
-      const fromNodeBox = getStyledNodeBox(link.from);
-      const toNodeBox = getStyledNodeBox(link.to);
-      const endpoints = getTrimmedLinkEndpoints(fromPos, toPos, fromNodeBox, toNodeBox, state.settings);
-      const detour = state.settings.connectionType === "curve" && !isLeaving && bounds.has(from.id) && bounds.has(to.id)
-        ? bypassCard(bounds.get(from.id), bounds.get(to.id), cards, state.settings.lineEndpoint === "floating" ? 10 : 0, routes)
-        : null;
-      if (detour) routes.push(detour.track);
-      const path = state.settings.connectionType === "curve"
-        ? detour?.path ?? routeCurve(fromPos, toPos, fromNodeBox, toNodeBox, link.type === "related", state.settings)
-        : null;
-      const thickness = state.settings.lineThickness + (isSelectedLink || isPreviewLink ? 0.8 : isActiveLink ? 0.45 : 0);
       const linkDepthStyle = getLinkDepthStyle(link.from, link.to);
       const linkPresentation = getLinkGroupPresentation({
         useCalmDepthStyles,
@@ -251,9 +244,34 @@ export function renderGraphView(ctx: GraphRenderContext): void {
         depthOpacity: linkDepthStyle?.opacity,
       });
       const priority = isLeaving ? 1 : isSelectedLink ? 5 : isAppearing ? 4 : isActiveLink ? 3 : isPreviewLink ? 2 : isFocusLink ? 1 : 0;
-      const prior = previousLinks.get(visualId);
+      const prior = reusePaths && previousLinks.get(visualId);
       if (prior && prior.getAttribute("class") === linkPresentation.className &&
           Number(prior.style.opacity || 1) === linkPresentation.opacity) return { element: prior, priority };
+      const thickness = state.settings.lineThickness + (isSelectedLink || isPreviewLink ? 0.8 : isActiveLink ? 0.45 : 0);
+      const lineClass = `link-line ${link.type === "related" ? "related" : "parent"}${isActiveLink ? " active" : ""}${isSelectedLink ? " selected" : ""}${isPreviewLink ? " preview" : ""}${isAppearing ? " appearing" : ""}${
+        isFocusLink && !isActiveLink ? " context" : ""
+      }`;
+      if (prior) {
+        prior.setAttribute("class", linkPresentation.className);
+        prior.style.opacity = linkPresentation.opacity < 1 ? String(linkPresentation.opacity) : "";
+        const line = prior.querySelector<SVGElement>(".link-line");
+        line.setAttribute("class", lineClass);
+        line.style.strokeWidth = thickness + "px";
+        prior.querySelector(".relation-label")?.classList.toggle("active", isActiveLink || isSelectedLink);
+        return { element: prior, priority };
+      }
+      const fromPos = positions.get(from.id) || from;
+      const toPos = positions.get(to.id) || to;
+      const fromNodeBox = getStyledNodeBox(link.from);
+      const toNodeBox = getStyledNodeBox(link.to);
+      const endpoints = getTrimmedLinkEndpoints(fromPos, toPos, fromNodeBox, toNodeBox, state.settings);
+      const detour = state.settings.connectionType === "curve" && !isLeaving && bounds.has(from.id) && bounds.has(to.id)
+        ? bypassCard(bounds.get(from.id), bounds.get(to.id), cards, state.settings.lineEndpoint === "floating" ? 10 : 0, routes)
+        : null;
+      if (detour) routes.push(detour.track);
+      const path = state.settings.connectionType === "curve"
+        ? detour?.path ?? routeCurve(fromPos, toPos, fromNodeBox, toNodeBox, link.type === "related", state.settings)
+        : null;
       const groupAttrs: SvgAttrs = {
         class: linkPresentation.className,
         "data-link-id": visualId,
@@ -262,9 +280,7 @@ export function renderGraphView(ctx: GraphRenderContext): void {
       const group = svg("g", groupAttrs);
       group.append(svg("title", {}, `${from.title} ${getLinkDirectionText(link)} ${to.title}`));
       const linkAttrs: SvgAttrs = {
-        class: `link-line ${link.type === "related" ? "related" : "parent"}${isActiveLink ? " active" : ""}${isSelectedLink ? " selected" : ""}${isPreviewLink ? " preview" : ""}${isAppearing ? " appearing" : ""}${
-          isFocusLink && !isActiveLink ? " context" : ""
-        }`,
+        class: lineClass,
         style: `stroke-width: ${thickness}px`,
       };
       if (isAppearing) linkAttrs.pathLength = 1;
@@ -405,6 +421,9 @@ export function renderGraphView(ctx: GraphRenderContext): void {
         class: className,
         transform: `translate(${position.x} ${position.y}) scale(${scale})`,
         "data-id": thought.id,
+        role: "group",
+        "aria-label": thought.title + " · " + kindText,
+        "aria-current": String(isActive),
         opacity: nodeOpacity,
       });
       group.append(svg("title", {}, `${thought.title} · ${kindText}`));
@@ -501,4 +520,5 @@ export function renderGraphView(ctx: GraphRenderContext): void {
     .sort((a, b) => a.priority - b.priority)
     .map((item) => item.element);
   updateLayer(els.nodesLayer, nodeElements, ctx.highlightsOnly);
+  return getNodeDepthStyle(graphFocusId)?.branch;
 }

@@ -1,3 +1,5 @@
+import { renderInvestigation, type Route } from "./investigation";
+import { bindWritingPicker } from "./writing-picker";
 import { exploreMap, mapDepth, setBranch, type Exploration, type MapDepth } from "./map-exploration";
 import { placeCard, treePositions } from "./map-placement";
 import { Recovery } from "./recovery";
@@ -159,7 +161,7 @@ type DepthLayoutOptions = {
 };
 const PANEL_WIDTH_RULES: Record<PanelSide, { storageKey: string; defaultValue: number; min: number; max: number }> = {
   left: { storageKey: "thoughts-mapper:left-panel-width", defaultValue: 260, min: 240, max: 460 },
-  right: { storageKey: "thoughts-mapper:right-panel-width", defaultValue: 396, min: 300, max: 560 },
+  right: { storageKey: "thoughts-mapper:right-panel-width", defaultValue: 458, min: 300, max: 560 },
 };
 let panelWidths: Record<PanelSide, number> = {
   left: readPanelWidth("left"),
@@ -202,6 +204,8 @@ let reviewMode: ReviewModeId = "unplaced";
 let noteWorkspaceOpen = false;
 let activeDetailsTab: DetailsTabId = "notes";
 let stageView: StageViewId = "map";
+let pinnedThoughtId: string | null = null;
+let investigationRoute: Route | null = null;
 let walkStartId: string | null = null;
 let presentationMode = false;
 let presentationSnapshot: PresentationSnapshot | null = null;
@@ -362,6 +366,21 @@ const editor = createNoteEditor(els.noteEditor, {
   change: updateSelectedNote,
 });
 
+const openWritingPicker = bindWritingPicker(els, {
+  current: getSelectedThought,
+  find: query => findNotes(appData, state, query, "all", recent, "", false)
+    .slice(0, 50).map(({thought, projectId, project}) => ({id: thought.id, title: thought.title, projectId, project})),
+  visit: visit => {
+    openVisit(visit, true);
+    openNoteWorkspace();
+  },
+  create: (title, linked) => {
+    activeDetailsTab = "notes";
+    addThought(title, linked ? state.selectedId : null, "related", {browse: true});
+    openNoteWorkspace();
+  },
+});
+
 const recovery = new Recovery();
 init();
 
@@ -512,7 +531,7 @@ function bindEvents() {
     },
     closeSettings,
     onColourSchemeChange: () => {
-      const scheme = colourSchemes[els.colourSchemeInput.value] || colourSchemes["light-mint"];
+      const scheme = colourSchemes[els.colourSchemeInput.value] || colourSchemes.paper;
       pushHistory();
       state.settings.theme = scheme.theme;
       state.settings.background = scheme.background;
@@ -553,7 +572,7 @@ function bindEvents() {
       resetView();
       closeMoreMenu();
     },
-    showMapView: () => setStageView("map"),
+    showMapView: () => switchMapWorkspace(false),
     showOutlineView: () => setStageView("outline"),
     showWalkView: () => setStageView("walk"),
     togglePresentationMode,
@@ -564,15 +583,7 @@ function bindEvents() {
     showNotesTab: () => setDetailsTab("notes"),
     showLinksTab: () => setDetailsTab("links"),
     showSourcesTab: () => setDetailsTab("sources"),
-    onTitleInput: () => {
-      const selected = getSelectedThought();
-      if (!selected) return;
-      pushHistory();
-      selected.title = els.titleInput.value.replace(/[\r\n]+/g, " ");
-      touchThought(selected);
-      render();
-      persistState();
-    },
+    onTitleInput: () => renameSelected(els.titleInput.value),
     onKindChange: () => {
       const selected = getSelectedThought();
       if (!selected) return;
@@ -666,7 +677,8 @@ function bindEvents() {
     onDocumentPointerUp,
     onDocumentPointerDown,
     onKeyDown: (event) => {
-      if (event.defaultPrevented || event.isComposing || els.shortcutGuide.open) return;
+      if (event.defaultPrevented || event.isComposing || els.shortcutGuide.open || els.writingPicker.open ||
+        (CSS.supports("selector(:popover-open)") && document.querySelector("#writingPreferences:popover-open"))) return;
       if (canvasShortcut(event)) {
         event.preventDefault();
         return;
@@ -694,7 +706,8 @@ function bindEvents() {
       }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        if (event.shiftKey) focusQuickCapture();
+        if (noteWorkspaceOpen && !event.shiftKey) openWritingPicker();
+        else if (event.shiftKey) focusQuickCapture();
         else focusSearch();
         return;
       }
@@ -1028,6 +1041,8 @@ function renameActiveProject() {
 }
 
 function resetProjectSessionState() {
+  pinnedThoughtId = null;
+  investigationRoute = null;
   if (draft) endInline();
   els.notePeek.hidden = true;
   layoutAnchor = null;
@@ -1035,8 +1050,8 @@ function resetProjectSessionState() {
   clearPendingGraphTransition();
   closeContextMenu();
   els.sections.open = false;
-  els.detailsPanel.parentElement.scrollTop = 0;
   editor.reset();
+  els.detailsPanel.parentElement.scrollTop = 0;
   lastNoteEdit = 0;
   undoStack = [];
   redoStack = [];
@@ -1194,6 +1209,7 @@ function renderThoughtList() {
 }
 
 function renderDetails() {
+  refreshInvestigation();
   renderBrowseBar();
   const selected = getSelectedThought();
   els.detailsEmpty.hidden = Boolean(selected);
@@ -1214,7 +1230,7 @@ function renderDetails() {
   resizeTitle();
   renderKindInspector(selected);
   els.tagInput.value = selected.tags.join(", ");
-  editor.load(selected);
+  editor.load(selected, appData.activeProjectId);
   els.openNoteWorkspaceButton.disabled = false;
 
   if (activeDetailsTab === "links" || activeDetailsTab === "details") renderLinkChoices(selected);
@@ -1283,7 +1299,32 @@ function getPreferredWalkStartId(): string | null {
   return selected && !isInboxThought(selected.id) ? selected.id : null;
 }
 
+function refreshInvestigation() {
+  const pinned = getThought(pinnedThoughtId);
+  const selected = getSelectedThought();
+  if (pinnedThoughtId && (!pinned || !selected)) {
+    pinnedThoughtId = null;
+    renderStageView();
+  }
+  investigationRoute = renderInvestigation(els, state, pinned, selected, getThoughtByTitle);
+}
+
+function switchMapWorkspace(investigate: boolean) {
+  closeMoreMenu();
+  if (investigate && !getSelectedThought()) {
+    focusSearch();
+    return;
+  }
+  pinnedThoughtId = investigate ? state.selectedId : null;
+  setStageView("map");
+  refreshInvestigation();
+  renderStageView();
+  renderGraph();
+  focusCanvas();
+}
+
 function setStageView(view: StageViewId) {
+  closeMoreMenu();
   if (stageView === view) {
     if (view === "walk") {
       ensureWalkStart();
@@ -1318,12 +1359,17 @@ function renderStageView() {
   els.mapStage.classList.toggle("walk-mode", walkActive);
   els.outlineView.hidden = !outlineActive;
   els.walkView.hidden = !walkActive;
-  els.mapViewButton.classList.toggle("active", !nonMapActive);
-  els.outlineViewButton.classList.toggle("active", outlineActive);
-  els.walkViewButton.classList.toggle("active", walkActive);
-  els.mapViewButton.setAttribute("aria-selected", String(!nonMapActive));
-  els.outlineViewButton.setAttribute("aria-selected", String(outlineActive));
-  els.walkViewButton.setAttribute("aria-selected", String(walkActive));
+  const investigating = !!pinnedThoughtId && !nonMapActive;
+  els.mapStage.classList.toggle("investigating", investigating);
+  for (const [button, active] of [
+    [els.mapViewButton, !nonMapActive && !investigating],
+    [els.investigateMode, investigating],
+    [els.outlineViewButton, outlineActive],
+    [els.walkViewButton, walkActive],
+  ] as const) {
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  }
   els.graph.setAttribute("aria-hidden", String(nonMapActive));
   els.fitButton.disabled = nonMapActive;
   els.fitButton.title = nonMapActive ? "Switch to map view to fit the map" : "Fit map";
@@ -1338,10 +1384,16 @@ function renderBrowseBar() {
   const browse = selected && stageView === "map" && !presentationMode &&
     (isMobileLayout() ? !mobileDetailsOpen && !mobileLibraryOpen : detailsHidden);
   els.browseBar.hidden = !browse;
-  if (browse) {
+  if (noteWorkspaceOpen) {
+    const status = els.noteEditor.querySelector(".writing-status");
+    if (els.backButton.parentElement !== status) status.prepend(els.backButton, els.forwardButton);
+  } else if (browse && pinnedThoughtId) {
+    els.browseBar.hidden = true;
+    if (els.backButton.parentElement !== els.traceBar) els.traceBar.prepend(els.backButton, els.forwardButton);
+  } else if (browse) {
     els.openSelection.textContent = (selected.note ? "Open · " : "Write · ") + selected.title;
     if (els.backButton.parentElement !== els.browseBar) els.browseBar.prepend(els.backButton, els.forwardButton);
-  } else if (els.backButton.parentElement === els.browseBar) {
+  } else if (els.backButton.parentElement !== els.favoriteButton.parentElement) {
     els.favoriteButton.before(els.backButton, els.forwardButton);
   }
 }
@@ -1787,11 +1839,13 @@ function renderLinkChoices(selected: Thought) {
 
 function setDetailsTab(tab: DetailsTabId) {
   els.sections.open = false;
-  els.detailsPanel.parentElement.scrollTop = 0;
+  if (tab !== activeDetailsTab && activeDetailsTab === "notes") editor.remember();
+  if (tab !== "notes") els.detailsPanel.parentElement.scrollTop = 0;
   activeDetailsTab = tab;
   const selected = getSelectedThought();
   if (selected && (tab === "links" || tab === "details")) renderLinkChoices(selected);
   renderDetailsTabs();
+  if (tab === "notes") editor.restore();
 }
 
 function renderDetailsTabs() {
@@ -1849,7 +1903,8 @@ function closeNoteWorkspace() {
   if (!noteWorkspaceOpen) return;
   noteWorkspaceOpen = false;
   renderNoteWorkspace();
-  if (activeDetailsTab === "notes" && !presentationMode) editor.focus();
+  if (stageView === "map" && (isMobileLayout() ? !mobileDetailsOpen : detailsHidden)) focusCanvas();
+  else if (activeDetailsTab === "notes" && !presentationMode) editor.focus();
   else els.openNoteWorkspaceButton.focus({ preventScroll: true });
 }
 
@@ -1857,11 +1912,13 @@ function renderNoteWorkspace() {
   const selected = getSelectedThought();
   const open = noteWorkspaceOpen && Boolean(selected);
   if (noteWorkspaceOpen && !selected) noteWorkspaceOpen = false;
-  els.noteWorkspace.hidden = !open;
+  if (open) els.noteWorkspace.hidden = false;
   els.appShell.inert = open;
   document.body.classList.toggle("note-workspace-open", open);
   editor.move(open ? els.noteWorkspaceInput : els.noteSlot);
-  if (open) els.noteWorkspaceTitle.textContent = selected.title || "Untitled";
+  renderBrowseBar();
+  if (!open) els.noteWorkspace.hidden = true;
+  if (open && els.noteWorkspaceTitle.value !== selected.title) els.noteWorkspaceTitle.value = selected.title;
 }
 
 function renderKindInspector(selected) {
@@ -1975,7 +2032,7 @@ function renderGraph(highlightsOnly = false) {
     getDirectFocusFamilyIds,
     getSecondaryFocusFamilyIds,
     getFocusFamilyIds,
-    getCalmDepthStyles,
+    getCalmDepthStyles: displayedDepthStyles,
     getPreviewFamilyIds,
     getGraphRenderThoughts,
     getGraphRenderNodeBox,
@@ -1987,6 +2044,18 @@ function renderGraph(highlightsOnly = false) {
     isInboxThought,
     svg,
   });
+  if (pinnedThoughtId && stageView === "map" && !presentationMode) {
+    els.graph.style.setProperty("--trace-width", state.settings.lineThickness + 1 + "px");
+    const ids = new Set(investigationRoute?.ids);
+    const links = new Set(investigationRoute?.links.map(link => link.id));
+    for (const node of els.nodesLayer.querySelectorAll<SVGGElement>(".node")) {
+      node.toggleAttribute("data-pinned", node.dataset.id === pinnedThoughtId);
+      node.toggleAttribute("data-traced", ids.has(node.dataset.id));
+    }
+    for (const edge of els.linksLayer.querySelectorAll<SVGGElement>(".link-group")) {
+      edge.toggleAttribute("data-traced", links.has(edge.dataset.linkId));
+    }
+  }
   renderedPositions = focusPositions;
 }
 
@@ -2243,7 +2312,7 @@ function selectThought(id: string | null, options: SelectThoughtOptions = {}) {
   clearPendingGraphTransition();
   selectedLinkId = null;
   if (id !== state.selectedId) {
-    els.detailsPanel.parentElement.scrollTop = 0;
+    if (activeDetailsTab !== "notes") els.detailsPanel.parentElement.scrollTop = 0;
     els.sections.open = false;
   }
   if (id && isInboxThought(id)) {
@@ -2724,6 +2793,17 @@ function explorationFor(id: string) {
     return exploreMap(id, state.links, depth, saved);
   }
   return result;
+}
+
+// Temporary path visibility is shared by rendering and Fit, separate from saved branch decisions.
+function displayedDepthStyles(id: string | null) {
+  const styles = getCalmDepthStyles(id);
+  if (connectedView() && investigationRoute && stageView === "map" && !presentationMode && styles.size) {
+    for (const step of investigationRoute.ids) {
+      if (!styles.has(step)) styles.set(step, { level: 1, scale: 1, opacity: 1 });
+    }
+  }
+  return styles;
 }
 
 function getCalmDepthStyles(id: string | null): Map<string, GraphDepthStyle> {
@@ -3406,6 +3486,17 @@ function showCaptureForm(open: boolean) {
   els.captureToggle.setAttribute("aria-expanded", String(open));
 }
 
+function renameSelected(value: string) {
+  const selected = getSelectedThought();
+  const title = value.replace(/[\r\n]+/g, " ");
+  if (!selected || selected.title === title) return;
+  pushHistory();
+  selected.title = title;
+  touchThought(selected);
+  render();
+  persistState();
+}
+
 function resizeTitle() {
   const title = els.titleInput;
   if (!title.clientWidth) return;
@@ -3981,14 +4072,19 @@ function fitToGraph(overview = false) {
   });
 }
 
+function mapBarInset() {
+  if (pinnedThoughtId && !presentationMode && stageView === "map") return graphRect.width <= 500 ? 100 : 56;
+  return els.browseBar.hidden || graphRect.width >= 960 ? 0 : 56;
+}
+
 function revealSelection(view: ViewState, position: Point, id: string) {
-  return revealCard(view, position, getNodeBox(id), graphRect, els.browseBar.hidden || graphRect.width >= 960 ? 78 : 134);
+  return revealCard(view, position, getNodeBox(id), graphRect, 78 + mapBarInset());
 }
 
 function getFitView(positions = getVisualPositions(), overview = false) {
-  const visible = getCalmDepthStyles(getGraphFocusId());
+  const visible = displayedDepthStyles(getGraphFocusId());
   const graphThoughts = getGraphThoughts().filter(t => !visible.size || visible.has(t.id));
-  const topInset = els.browseBar.hidden || graphRect.width >= 960 ? 0 : 56;
+  const topInset = mapBarInset();
   const fit = calculateFitView(graphThoughts, positions, getNodeBox, {
     width: graphRect.width,
     height: Math.max(1, graphRect.height - 168 - topInset),
@@ -4483,6 +4579,8 @@ function canvasShortcut(event: KeyboardEvent): boolean {
   } else if (key === "Tab" && id && target === els.graph) {
     startInline(id, event.shiftKey ? "child-of" : "parent-of");
   } else if (id && key === "F2") startInline(null, "related", undefined, id);
+  else if (key.toLowerCase() === "w") els.writeMode.click();
+  else if (key.toLowerCase() === "i") els.investigateMode.click();
   else if (key.toLowerCase() === "e" && state.selectedId) writeSelected();
   else if (key === " " && state.selectedId) showPeek();
   else return false;
@@ -4490,6 +4588,37 @@ function canvasShortcut(event: KeyboardEvent): boolean {
 }
 
 function bindCanvasTools() {
+  new ResizeObserver(() => {
+    const compact = els.mapStage.clientWidth < 1140;
+    if (compact && els.alternateViews.parentElement !== els.moreMenu) els.moreMenu.prepend(els.alternateViews);
+    else if (!compact && els.alternateViews.parentElement === els.moreMenu) els.presentationButton.before(els.alternateViews);
+  }).observe(els.mapStage);
+  els.writeMode.onclick = () => getSelectedThought() ? openNoteWorkspace() : openWritingPicker();
+  els.noteWorkspaceTitle.oninput = () => renameSelected(els.noteWorkspaceTitle.value);
+  els.noteWorkspaceTitle.onkeydown = event => {
+    if (event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      editor.focus();
+    }
+  };
+  els.investigateMode.onclick = () => {
+    if (pinnedThoughtId) setStageView("map");
+    else switchMapWorkspace(true);
+  };
+  els.traceRoute.onclick = event => {
+    const id = (event.target as Element).closest("button")?.dataset.id;
+    if (id) selectThought(id, {browse: true});
+  };
+  els.tracePin.onclick = () => switchMapWorkspace(true);
+  els.traceCompare.onclick = () => {
+    showSelectedNote();
+    els.traceReference.open = true;
+    requestAnimationFrame(() => { els.detailsPanel.parentElement.scrollTop = 0; });
+  };
+  els.traceText.onclick = event => {
+    const id = (event.target as Element).closest<HTMLElement>("[data-mention-id]")?.dataset.mentionId;
+    if (id) selectThought(id);
+  };
   els.mapHelp.onclick = () => {
     closeMoreMenu();
     els.shortcutGuide.showModal();

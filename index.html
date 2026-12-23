@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Thoughts Mapper</title>
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="workspace.css" />
   </head>
   <body>
     <div id="appShell" class="app-shell">
@@ -132,10 +133,14 @@
           <span id="mapProject"></span>
           <button id="mapSearch" type="button" aria-label="Search all projects" title="Search all projects (Ctrl+K)"><svg class="ui-icon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><span>Search</span></button>
           <button id="detailsToggleButton" class="toolbar-icon-button" type="button" title="Hide thought details" aria-label="Hide thought details">Details</button>
-          <div class="stage-view-switch" role="tablist" aria-label="Stage view">
-            <button id="mapViewButton" class="active" type="button" role="tab" aria-selected="true"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 14h6v6h-6zM7 10v7h7"/></svg>Map</button>
-            <button id="outlineViewButton" type="button" role="tab" aria-selected="false"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/></svg>Outline</button>
-            <button id="walkViewButton" type="button" role="tab" aria-selected="false"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 16a3 3 0 1 0 .01 0M18 2a3 3 0 1 0 .01 0M9 19h7a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7"/></svg>Walk</button>
+          <div class="stage-view-switch" role="group" aria-label="Workspace">
+            <button id="mapViewButton" class="active" type="button" aria-pressed="true" title="Think on the map"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 14h6v6h-6zM7 10v7h7"/></svg>Think</button>
+            <button id="writeMode" type="button" title="Write in full screen (W)"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/></svg>Write</button>
+            <button id="investigateMode" type="button" aria-pressed="false" title="Pin a thought and trace connections (I)"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M9 6h6M7.5 9l3 6m3 0 3-6"/></svg>Investigate</button>
+          </div>
+          <div id="alternateViews" role="group" aria-label="Other views">
+            <button id="outlineViewButton" type="button" aria-pressed="false" title="Outline" aria-label="Outline"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/></svg><span>Outline</span></button>
+            <button id="walkViewButton" type="button" aria-pressed="false" title="Walk" aria-label="Walk"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 16a3 3 0 1 0 .01 0M18 2a3 3 0 1 0 .01 0M9 19h7a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7"/></svg><span>Walk</span></button>
           </div>
           <button id="mapNew" type="button" title="New independent thought (Ctrl+N)" aria-label="New thought"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg><span>New thought</span></button>
           <button id="presentationButton" class="toolbar-icon-button" type="button" title="Start presentation mode" aria-label="Start presentation mode" aria-pressed="false">Present</button>
@@ -151,6 +156,13 @@
             <button id="mapHelp" type="button">Map shortcuts</button>
             <button id="settingsMenuButton" class="mobile-menu-only" type="button" title="Open settings" aria-label="Open settings">Settings</button>
           </div>
+        </div>
+        <div id="traceBar" role="group" aria-label="Investigation" hidden>
+          <div id="traceRoute" aria-label="Connection path"></div>
+          <button id="tracePin" type="button" title="Pin selected thought as the new starting point" aria-label="Pin selected thought">
+            <svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m14 3 7 7-3 1-5 5-1 4-8-8 4-1 5-5zM8 16l-5 5"/></svg><span>Pin here</span>
+          </button>
+          <button id="traceCompare" type="button">Compare</button>
         </div>
         <div id="browseBar" hidden>
           <button id="openSelection" type="button"></button>
@@ -248,9 +260,14 @@
           <button id="deleteButton" class="danger-button" type="button" title="Delete thought" aria-label="Delete thought"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg>Delete note</button></div>
             </details>
             <button type="button" id="backButton" title="Back" aria-label="Back"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button><button type="button" id="forwardButton" title="Forward" aria-label="Forward"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button><button type="button" id="favoriteButton" title="Add to favorites" aria-label="Add to favorites"><svg class="ui-icon" viewBox="0 0 24 24"><path d="m12 3 3 6 6.5 1-4.8 4.7L18 21l-6-3-6 3 1.3-6.3L2.5 10 9 9Z"/></svg></button>
+            <button class="type-settings" type="button" popovertarget="writingPreferences" title="Writing preferences" aria-label="Writing preferences">Aa</button>
             <button id="openNoteWorkspaceButton" type="button" title="Open full editor" aria-label="Open full editor"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6M14 4h6v6M4 14v6h6M20 14v6h-6"/></svg></button>
 
           </div>
+          <details id="traceReference" hidden open>
+            <summary>Pinned <span id="traceName"></span></summary>
+            <div id="traceText"></div>
+          </details>
           <div class="thought-header">
             <textarea id="titleInput" aria-label="Thought title" class="thought-title-input" rows="1" maxlength="80" placeholder="Untitled"></textarea>
           </div>
@@ -304,7 +321,7 @@
                   <button data-format="italic" aria-label="Italic" title="Italic (Ctrl+I)"><em>I</em></button>
                   <button data-format="bullet" aria-label="Bullet list" title="Bullet list"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/></svg></button>
                   <button data-format="task" aria-label="Checklist" title="Checklist"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M19 12v8H4V5h11M8 11l4 4L21 5"/></svg></button>
-                  <button data-format="mention" aria-label="Link a thought" title="Link a thought ([[)"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/></svg></button>
+                  <button data-format="mention" aria-label="Link a thought" title="Link a thought ([[) · Alt+Enter previews a link"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/></svg></button>
                   <details>
                     <summary title="More formatting" aria-label="More formatting">•••</summary>
                     <div class="writing-menu">
@@ -323,7 +340,7 @@
                   <button data-source aria-label="Markdown source" aria-pressed="false" title="Show Markdown source"><svg class="ui-icon" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg></button>
                 </div>
                 <div class="writing-area"></div>
-                <footer class="writing-status"><button type="button" id="formatNote" title="Show formatting tools">Aa &nbsp; Format</button><output></output><span id="noteSaveState" aria-live="polite"></span></footer>
+                <footer class="writing-status"><button type="button" id="formatNote" title="Show formatting tools">Format</button><output></output><span id="noteSaveState" aria-live="polite"></span></footer>
               </section>
             </div>
             <div class="connections-heading">Linked notes <span id="shortcutCount"></span>
@@ -416,15 +433,54 @@
     <section id="noteWorkspace" class="note-workspace" hidden aria-label="Note workspace">
       <div class="note-workspace-panel">
         <header class="note-workspace-header">
-          <div>
-            <span>Focus mode</span>
-            <h2 id="noteWorkspaceTitle">Untitled</h2>
+          <button id="closeNoteWorkspaceButton" type="button" aria-label="Close note workspace">
+            <svg class="ui-icon" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg> Done
+          </button>
+          <input id="noteWorkspaceTitle" aria-label="Note title" maxlength="80" placeholder="Untitled" autocomplete="off" />
+          <div class="writing-controls">
+            <button id="findWritingNote" type="button" title="Find or create a note (Ctrl+K)" aria-label="Find or create a note"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><span>Notes</span></button>
+          <button class="type-settings" type="button" popovertarget="writingPreferences" title="Writing preferences" aria-label="Writing preferences">Aa</button>
           </div>
-          <button id="closeNoteWorkspaceButton" type="button" aria-label="Close note workspace">Close</button>
         </header>
         <div id="noteWorkspaceInput" class="note-workspace-body"></div>
       </div>
     </section>
+
+    <dialog id="writingPicker" aria-labelledby="writingPickerTitle">
+      <header><h2 id="writingPickerTitle">Find or create a note</h2>
+        <form method="dialog"><button aria-label="Close note finder">×</button></form>
+      </header>
+      <input id="writingQuery" type="search" autocomplete="off" aria-label="Find notes or enter a new title" placeholder="Search notes or type a new title…" maxlength="80" autofocus>
+      <div id="writingResults"></div>
+      <footer>
+        <button id="createWritingNote" type="button">New in Inbox</button>
+        <button id="linkWritingNote" type="button">New linked note</button>
+      </footer>
+    </dialog>
+
+    <form id="writingPreferences" popover aria-label="Writing preferences">
+      <header><strong>Writing preferences</strong>
+        <button type="button" popovertarget="writingPreferences" popovertargetaction="hide" aria-label="Close preferences">×</button>
+      </header>
+      <label>Font
+        <select name="family">
+          <option value="serif">Serif</option>
+          <option value="sans">Sans serif</option>
+          <option value="mono">Monospace</option>
+        </select>
+      </label>
+      <label>Text size <output for="writingSize"></output>
+        <input id="writingSize" type="range" name="size" min="16" max="26" step="1" />
+      </label>
+      <label>Reading width
+        <select name="width">
+          <option value="compact">Narrow</option>
+          <option value="regular">Comfortable</option>
+          <option value="wide">Wide</option>
+        </select>
+      </label>
+      <button type="reset">Restore defaults</button>
+    </form>
 
     <form id="mobileCaptureForm" class="mobile-capture" hidden>
       <input id="mobileCaptureInput" type="text" maxlength="80" placeholder="Capture a thought..." autocomplete="off" />
@@ -516,7 +572,9 @@
         <dt>Add a sibling</dt><dd>Enter</dd>
         <dt>Rename</dt><dd>F2</dd>
         <dt>Preview a note</dt><dd>Space</dd>
-        <dt>Write a note</dt><dd>E</dd>
+        <dt>Edit in the side panel</dt><dd>E</dd>
+        <dt>Write in full screen</dt><dd>W</dd>
+        <dt>Investigate connections</dt><dd>I</dd>
         <dt>Find a thought</dt><dd>Ctrl / ⌘ + K</dd>
         <dt>Capture to Inbox</dt><dd>Ctrl / ⌘ + Shift + K</dd>
         <dt>Cancel or return to map</dt><dd>Esc</dd>
@@ -606,10 +664,13 @@
           <label class="field">
             <span>Colour scheme</span>
             <select id="colourSchemeInput" aria-label="Colour scheme">
+              <option value="paper">Paper</option>
+              <option value="sage">Sage</option>
+              <option value="midnight">Midnight</option>
+              <option value="high-contrast">High Contrast</option>
               <option value="light-mint">Iris light</option>
-              <option value="dark-calm">Midnight dark</option>
+              <option value="dark-calm">Iris dark</option>
               <option value="light-eink">E-ink</option>
-              <option value="high-contrast">High contrast</option>
               <option value="presentation">Presentation</option>
               <option value="light-leaves">Falling leaves</option>
               <option value="dark-starfield">Starfield</option>

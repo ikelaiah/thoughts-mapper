@@ -1,12 +1,12 @@
 # Thoughts Mapper
 
-![Version](https://img.shields.io/badge/version-0.12.0-4c7fb8)
+![Version](https://img.shields.io/badge/version-0.15.0-4c7fb8)
 ![Status](https://img.shields.io/badge/status-MVP-2f8f83)
 ![Storage](https://img.shields.io/badge/storage-local--first-206b62)
 ![Stack](https://img.shields.io/badge/stack-TypeScript%20%2B%20Vite-d49436)
 ![Build](https://img.shields.io/badge/build-vite-8067b3)
 
-**Version:** `0.12.0`
+**Version:** `0.15.0`
 
 **A calm, visual second brain for people who want connections without complexity.**
 
@@ -28,8 +28,16 @@ Then open the local URL printed by Vite. Your data is saved in this browser usin
 1. Start with the sample Japan trip. Use the top-left library button to switch projects or create one. Pin the library to keep it open on desktop.
 2. Double-click empty space or choose **New thought**. Enter a title and press Enter. You can write the note later.
 3. Click a card and press **Tab** to add a child. On a phone, tap the card and use a directional **+**. The large **+** starts a related thought.
-4. Choose **Write** or **Open** to edit the selected note. On mobile, tap the selected card again to open it.
+4. Choose **Write** to open the full editor. Use **Open** under the map or tap a selected card again on mobile to edit alongside the map.
 5. Click **1**, **2**, **3** or **All** to set the number of visible levels from the selected thought. Use **More → Map shortcuts** for keyboard help.
+
+## Workspaces
+
+- **Think** keeps the map in front. Create a thought with just a title and add its note later. **Outline** and **Walk** remain available in the toolbar or under **More** on narrower maps.
+- **Write** opens the selected thought in full screen. Edit the title directly and press Enter to continue into the body. Open **Notes** with Ctrl/Cmd+K to find another thought across projects, capture a new one in Inbox, or link a new note to this one. **Done** returns to the previous view.
+- **Investigate** pins the selected thought. Follow other cards or use search. The path bar shows a shortest route through map links, including named relationships. Arrows preserve parent-to-child direction and ↔ marks related thoughts. Select a step to revisit it. **Compare** opens a read-only reference above the current editor. **Pin here** replaces the starting point.
+
+For example, start at *API timeout*, choose **Investigate**, then follow *Database* to *Slow query*. Compare the symptoms with the query notes while the route stays highlighted. In a connected map the path can reveal intermediate cards temporarily. **Think** clears the pin. Switching projects or reloading also clears it.
 
 ## First Map Guide
 
@@ -46,7 +54,8 @@ Click a thought to focus the map. Text fields and the note editor keep their own
 | Tab / Shift+Tab | Add a child / parent |
 | Enter | Add a sibling under the first parent, or a related thought when there is no parent |
 | F2 | Rename the selected card |
-| Space / E | Preview / edit its note |
+| Space / E | Preview / edit its note in the panel |
+| W / I | Write in full screen / investigate connections |
 | Esc | Cancel a title or return from editing |
 | Ctrl/Cmd+K | Search all projects |
 | Ctrl/Cmd+Shift+K | Quick capture to Inbox |
@@ -129,14 +138,17 @@ Use **Settings** to adjust the following options.
 - Straight or curved connections
 - Floating or touching line endpoints
 - Light/dark color schemes
-- Background presets
+- Choose Paper, Sage, Midnight or High Contrast in **Settings → Colour scheme**. Paper is the default for new maps. Existing projects keep their saved palette, including Iris and the animated backgrounds.
 - Type names, colors, order, deletion, and default type
 
 ## 📝 Notes
 
 Click in the note or choose **Format** to reveal the writing tools. The note panel and focus mode share one CodeMirror editor. Expand a note with the corner icon above its title. Your selection and undo history travel with you. Changes save locally as Markdown.
 
-- Select text and use **Bold** or **Italic** (Ctrl/Cmd+B or Ctrl/Cmd+I). The toolbar also creates headings, bullet lists and checklists.
+- Use **Aa** to set a serif, sans serif or monospace font, adjust the text size from 16 to 26 px, or set the full editor’s reading width. These choices stay in this browser and apply across projects.
+- Hover over a thought link or press and hold it on a touch screen to preview a note. With the cursor in a link, press Alt+Enter to preview it. Press Escape to dismiss the preview.
+- Use **Back** and **Forward** in either view to retrace your steps. The editor remembers your selection and reading position for up to 100 notes in the current session.
+- The formatting bar highlights styles at the cursor. Select text and use **Bold** or **Italic** (Ctrl/Cmd+B or Ctrl/Cmd+I). The toolbar also creates headings, bullet lists and checklists.
 - Press Enter to continue a list. Click a checkbox to toggle it.
 - Type `[[` and choose a thought with the arrow keys and Enter. Click the formatted mention to visit it. Choose **Create linked note** to start a new note without leaving the editor. Selecting a suggestion connects the notes on the map. Manually typed mentions create automatic backlinks and appear in Links for optional map connections.
 - Use the **•••** menu for numbered lists, quotes, strikethrough, web links, images, tables, code, undo and redo.

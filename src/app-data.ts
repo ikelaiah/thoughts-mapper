@@ -24,6 +24,7 @@ import type {
 import { clamp, clone, makeId } from "./utils";
 
 const backgroundIds = [
+  "paper", "sage", "midnight",
   "pastel-mint",
   "calm",
   "fireflies",

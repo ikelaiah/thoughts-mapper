@@ -1,0 +1,501 @@
+/* Project palettes. Saved Iris and ambient backgrounds retain their original colours. */
+body {
+  --book: Charter, "Bitstream Charter", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --action: #6041cd;
+  --on-action: white;
+  --reading-width: 716px;
+  --writing-size: 19px;
+  --writing-font: var(--book);
+  font-family: var(--sans);
+}
+body[data-background="paper"] {
+  --stage-bg: #f8f5ee;
+  --panel: #fffefa;
+  --panel-strong: #fff;
+  --ink: #312b26;
+  --muted: #70665e;
+  --accent: #ac452e;
+  --accent-strong: #973522;
+  --link: #ab9c90;
+  --active-link: #c17d62;
+  --preview: #27756c;
+}
+body[data-background="sage"] {
+  --stage-bg: #edf3ed;
+  --panel: #fafdf9;
+  --panel-strong: #fff;
+  --ink: #1d362e;
+  --muted: #52695e;
+  --accent: #28634e;
+  --accent-strong: #165641;
+  --link: #8baba0;
+  --active-link: #57917a;
+  --preview: #a04830;
+}
+body[data-background="midnight"] {
+  --stage-bg: #121c27;
+  --panel: #192531;
+  --panel-strong: #223344;
+  --ink: #f1f3f4;
+  --muted: #b0becd;
+  --accent: #8cdac6;
+  --accent-strong: #a6ecdc;
+  --link: #648193;
+  --active-link: #6eb6af;
+  --preview: #e4b989;
+}
+body:is([data-background="paper"], [data-background="sage"], [data-background="midnight"]) {
+  --bg: var(--stage-bg);
+  --panel-glass: color-mix(in srgb, var(--panel) 95%, transparent);
+  --toolbar-glass: var(--panel-glass);
+  --row-hover: color-mix(in srgb, var(--accent) 7%, var(--panel));
+  --badge-bg: color-mix(in srgb, var(--accent) 12%, var(--panel));
+  --row-active: var(--badge-bg);
+  --line: color-mix(in srgb, var(--ink) 12%, var(--panel));
+  --line-strong: color-mix(in srgb, var(--ink) 28%, var(--panel));
+  --node-fill: var(--panel-strong);
+  --node-stroke: color-mix(in srgb, var(--ink) 16%, var(--node-fill));
+  --preview-soft: color-mix(in srgb, var(--preview) 20%, transparent);
+  --shadow: 0 10px 36px #241c1514, 0 2px 6px #241c1508;
+  --action: var(--accent);
+  background: var(--bg);
+}
+body:is([data-background="paper"], [data-background="sage"], [data-background="midnight"]) .map-stage {
+  background: radial-gradient(circle, color-mix(in srgb, var(--muted) 19%, transparent) .85px, transparent 1px)
+    center / 26px 26px, var(--stage-bg);
+}
+body:is([data-background="midnight"], [data-background="high-contrast"]) {
+  --action: var(--accent);
+  --on-action: var(--stage-bg);
+  --shadow: 0 9px 30px #0003;
+}
+.brand-mark, .new-actions, #mapNew, #inlineSubmit, .quick-add button,
+#nodeCreateForm .context-actions button[type=submit] {
+  background: var(--action);
+  color: var(--on-action);
+  box-shadow: none;
+}
+.new-actions button, .new-actions #captureToggle { color: var(--on-action); }
+#mapNew:hover, #inlineSubmit:hover, .quick-add button:hover {
+  background: color-mix(in srgb, var(--action) 88%, var(--ink));
+}
+#mapProject, .thought-header .thought-title-input, #noteWorkspaceTitle, .type-settings {
+  font-family: var(--book);
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+#mapProject { font-size: 20px; }
+.node.active .node-shell {
+  fill: var(--action);
+  stroke: var(--action);
+  stroke-width: 1;
+  filter: drop-shadow(0 4px 6px color-mix(in srgb, var(--action) 20%, transparent));
+}
+.node .node-shell, .node.near-node:not(.active) .node-shell {
+  stroke-width: 1;
+  filter: drop-shadow(0 2px 3px #2c21160d);
+}
+.node .node-kind, .node.active .node-kind { font-size: 12px; letter-spacing: .15px; }
+.node.active :is(.node-kind, .node-title), .branch-toggle:is(:hover,:focus-visible) text { fill: var(--on-action); }
+.branch-toggle:is(:hover,:focus-visible) rect { fill: var(--action); }
+.link-line.related:not(.appearing) { stroke-dasharray: 4 5; }
+.link-group:hover .link-line { stroke: var(--accent-strong); }
+body[data-background="high-contrast"] .node .node-shell { stroke-width: 2; }
+@media (prefers-reduced-motion: no-preference) {
+  .node-shell { transition: fill 140ms, stroke 140ms; }
+  #noteWorkspace:not([hidden]), #writingPreferences:popover-open, .mention-preview:not([hidden]) {
+    animation: enter-writing 150ms ease-out;
+  }
+  @keyframes enter-writing { from { opacity: 0; } }
+}
+@media (pointer: coarse) {
+  .note-actions button, .writing-tools button, .writing-tools summary { min-height: 42px; }
+  #depthToggle button, .zoom-tools button { min-height: 40px; }
+  .node .node-kind, .node.active .node-kind { font-size: 13px; }
+  button:active { opacity: .8; }
+}
+
+/* Both views share one CodeMirror instance and the same text settings. */
+#noteWorkspace {
+  inset: 0;
+  background: var(--panel);
+  backdrop-filter: none;
+}
+.note-workspace-panel { border: 0; box-shadow: none; border-radius: 0; }
+.note-workspace-header {
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 4fr) 1fr;
+  padding: 12px clamp(14px, 3vw, 44px);
+  background: transparent;
+  border: none;
+}
+#noteWorkspaceTitle {
+  text-align: center;
+  margin: 0;
+  font-size: clamp(21px, 2.4vw, 30px);
+  padding: 6px 0;
+}
+.note-workspace-header button, #writingPreferences button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  color: var(--accent-strong);
+  min-height: 40px;
+}
+#closeNoteWorkspaceButton { justify-self: start; padding: 0 8px; font-size: 15px; }
+.note-workspace-header button:hover, #writingPreferences button:hover { background: var(--row-hover); }
+.note-workspace-header .type-settings, .note-actions .type-settings {
+  font: 700 19px var(--book);
+  justify-self: end;
+}
+#writingPreferences {
+  margin: 0;
+  inset: 68px 16px auto auto;
+  padding: 14px 20px;
+  width: min(calc(100% - 32px), 320px);
+  max-height: calc(100dvh - 80px);
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  border-radius: 16px;
+}
+#writingPreferences header, #writingPreferences label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+#writingPreferences header button { font-size: 22px; width: 38px; padding: 0; justify-content: center; }
+#writingPreferences label { flex-wrap: wrap; gap: 4px; margin: 16px 0; font-size: 15px; }
+#writingPreferences select { width: 54%; padding: 6px; }
+#writingPreferences input { width: 100%; accent-color: var(--accent); }
+#writingPreferences button[type=reset] { padding-inline: 0; }
+#noteWorkspaceInput {
+  width: min(100%, var(--reading-width) + 64px);
+  padding: clamp(8px, 4vh, 48px) 24px max(12px, env(safe-area-inset-bottom));
+}
+#noteWorkspaceInput #noteEditor { grid-template-rows: minmax(0, 1fr) auto auto; }
+#noteWorkspaceInput .writing-area { grid-row: 1; }
+#noteWorkspaceInput .writing-tools {
+  grid-row: 2;
+  border: 0;
+  border-radius: 14px;
+  padding: 5px;
+  width: min(100%, 380px);
+}
+#noteWorkspaceInput .writing-menu { top: auto; bottom: calc(100% + 8px); }
+#noteWorkspaceInput .writing-status { justify-content: center; gap: 14px; }
+#noteWorkspaceInput .cm-content { padding: 0 8px 25vh; }
+.writing-area .cm-editor {
+  font: var(--writing-size)/1.65 var(--writing-font);
+  -webkit-font-smoothing: antialiased;
+}
+.writing-area .cm-line.md-heading {
+  font: 700 1.13em/1.36 var(--writing-font);
+  letter-spacing: -.025em;
+  padding-block: .23em;
+}
+.writing-area .cm-line.md-h1 { font-size: 1.75em; }
+.writing-area .cm-line.md-h2 { font-size: 1.4em; }
+.writing-area .cm-line.md-quote {
+  padding: .16em .88em;
+  background: var(--row-hover);
+  font-style: italic;
+  color: var(--ink);
+}
+.writing-area .cm-line.md-code, .writing-area .md-InlineCode, .source-mode .cm-content {
+  font: calc(var(--writing-size) * .86)/1.65 var(--mono);
+}
+.writing-area .cm-line.md-code { padding-inline: .9em; }
+.writing-area .cm-line.md-code-start { border-radius: 9px 9px 0 0; padding-top: .36em; }
+.writing-area .cm-line.md-code-end { border-radius: 0 0 9px 9px; padding-bottom: .36em; }
+.writing-area .md-InlineCode { padding: .1em .28em; border-radius: 5px; }
+.md-marker { color: var(--muted); }
+.writing-area .md-done { text-decoration: line-through; text-decoration-color: var(--line-strong); }
+.writing-area .md-mention { text-decoration-color: currentColor; text-decoration-thickness: 1px; }
+.writing-area .md-mention:hover { background: var(--badge-bg); }
+.writing-area .cm-content input[type=checkbox] { width: .92em; height: .92em; font-size: inherit; vertical-align: -.1em; }
+.writing-area .md-bullet { color: var(--accent); }
+.writing-area .md-list { padding-left: 1.35em; text-indent: -1.25em; }
+.writing-area .md-list input { text-indent: 0; }
+.writing-area ::selection { color: var(--ink); background: color-mix(in srgb, var(--accent) 26%, var(--panel)); }
+.writing-area .cm-tooltip-autocomplete > ul { font-family: var(--sans); }
+@media (max-width: 600px) {
+  .note-workspace-header { grid-template-columns: 70px minmax(0, 1fr) 70px; gap: 0; padding: 6px 10px; }
+  #closeNoteWorkspaceButton { gap: 4px; padding: 0; }
+  #noteWorkspaceInput { padding-inline: 12px; }
+  .note-actions { gap: 0; }
+  .note-actions button { min-width: 31px; }
+  #noteSlot #noteEditor { grid-template-rows: auto 52px; }
+}
+
+.mention-preview {
+  position: fixed;
+  z-index: 50;
+  width: min(304px, 100vw - 24px);
+  padding: 16px 18px 12px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.mention-preview strong { font: 700 21px var(--book); }
+.mention-preview p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font: 16px/1.5 var(--writing-font);
+  margin: 7px 0;
+  overflow: hidden;
+}
+.mention-preview button {
+  padding: 0;
+  color: var(--accent-strong);
+  background: none;
+  border: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#noteWorkspaceInput .writing-status { align-items: center; gap: 4px; }
+#noteWorkspaceInput .writing-status button:not(#formatNote) {
+  color: var(--muted);
+  background: transparent;
+  padding: 0;
+  width: 38px;
+  border: none;
+}
+#noteWorkspaceInput .writing-status button:disabled { opacity: .4; }
+#noteWorkspaceInput .writing-status button:enabled:hover { background: var(--row-hover); }
+#noteWorkspaceInput .writing-status output { margin-inline: auto; }
+#noteWorkspaceInput #noteSaveState { min-width: 80px; text-align: right; }
+.mobile-fab, .mobile-capture button[type="submit"], .context-actions button:last-child, #linkRetargetButton {
+  color: var(--on-action);
+}
+.writing-area .md-dot {
+  position: relative;
+  color: transparent;
+}
+.writing-area .md-dot::after {
+  content: "•";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  text-indent: 0;
+  color: var(--accent);
+}
+.writing-area .md-language { color: var(--muted); font-size: .85em; }
+.writing-area .cm-line.md-code:has(> br:only-child):is(.md-code-start, .md-code-end) { line-height: .42; }
+.writing-area .md-heading + .cm-line:has(> br:only-child) { line-height: .84; }
+
+/* Workspace navigation */
+#alternateViews { display: flex; align-items: center; gap: 3px; }
+.stage-toolbar > #alternateViews { margin-left: auto; }
+.stage-toolbar > #alternateViews ~ #presentationButton { margin-left: 0; }
+#alternateViews button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 0 8px;
+  gap: 10px;
+  background: none;
+  border: none;
+  color: var(--muted);
+}
+#alternateViews button:hover, #alternateViews button.active { background: var(--badge-bg); color: var(--accent-strong); }
+.stage-toolbar > #alternateViews span { display: none; }
+#moreMenu #alternateViews { display: grid; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+#moreMenu #alternateViews button { justify-content: start; }
+.stage-view-switch button { padding-inline: 12px; }
+@container (max-width: 660px) {
+  .stage-view-switch .ui-icon { display: none; }
+  .stage-view-switch button { padding-inline: 7px; }
+}
+@container (max-width: 424px) {
+  .stage-view-switch button { font-size: 13px; padding-inline: 5px; }
+  .app-shell:not(.presentation-mode) .stage-toolbar { padding-inline: 4px; gap: 0; }
+}
+@container (max-width: 368px) {
+  #mapSearch { display: none; }
+  .stage-view-switch button { padding-inline: 4px; }
+}
+
+/* Investigation stays inside the map, independent of the editor. */
+.map-stage:not(.investigating) #traceBar, .presentation-mode #traceBar,
+.app-shell:not(:has(.investigating)) #traceReference { display: none; }
+#traceBar {
+  position: absolute;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  padding: 5px;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 3px 10px #241c1510;
+}
+#traceBar button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0 10px;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  font-size: 14px;
+  white-space: nowrap;
+}
+#traceBar button:disabled { opacity: .35; }
+#traceBar button:enabled:hover { background: var(--row-hover); }
+#traceRoute {
+  display: flex;
+  align-items: center;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+  overscroll-behavior: contain;
+}
+#traceRoute > span { padding-inline: 4px; }
+#traceRoute button {
+  display: block;
+  max-width: min(235px, 45cqw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+#traceRoute .trace-start { color: var(--preview); background: color-mix(in srgb,var(--preview) 10%,transparent); }
+#traceBar #traceCompare { color: var(--accent-strong); background: var(--badge-bg); font-weight: 600; }
+#traceBar #tracePin { color: var(--muted); }
+#traceReference {
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--preview) 7%, var(--panel));
+  padding: 4px 14px;
+  margin-block: 2px 12px;
+  min-width: 0;
+}
+#traceReference summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--preview);
+  padding-block: 9px;
+  overflow-wrap: anywhere;
+}
+#traceName { color: var(--ink); margin-left: 6px; font: 700 19px var(--book); }
+#traceText {
+  font: var(--writing-size)/1.5 var(--writing-font);
+  max-height: 24dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+  padding-bottom: 8px;
+}
+#traceText > :first-child { margin-top: 0; }
+#traceText > :last-child { margin-bottom: 0; }
+.investigating .node[data-traced]:not(.active) .node-shell { stroke: var(--preview); stroke-width: 2; }
+.investigating .node[data-pinned]:not(.active) .node-shell {
+  fill: color-mix(in srgb, var(--preview) 10%, var(--panel-strong));
+  stroke: var(--preview);
+  stroke-width: 2.5;
+}
+.investigating .link-group[data-traced] { opacity: 1 !important; }
+.investigating .link-group[data-traced] .link-line:not(.selected) {
+  stroke: var(--preview);
+  stroke-width: max(3px, var(--trace-width)) !important;
+}
+@container (max-width: 760px) {
+  #tracePin span { display: none; }
+  #traceBar { max-width: calc(100% - 12px); }
+  #traceBar button { min-height: 40px; padding: 0 7px; font-size: 13px; }
+  #traceBar:has(.trace-hint) { width: calc(100% - 12px); }
+  .trace-hint { white-space: normal; min-width: 125px; font-size: 12px; }
+}
+@container (max-width: 500px) {
+  #traceBar { width: calc(100% - 12px); flex-wrap: wrap; justify-content: center; }
+  #traceRoute { order: -1; flex-basis: 100%; }
+  #traceBar #tracePin span { display: inline; }
+  #traceBar #traceCompare { margin-left: auto; }
+  #traceRoute button { max-width: 39cqw; }
+  #traceBar:has(.trace-hint) #traceRoute { justify-content: center; }
+}
+
+/* Writing and note switching */
+#noteWorkspaceTitle {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  padding-inline: 6px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  text-overflow: ellipsis;
+}
+#noteWorkspaceTitle:hover { background: var(--row-hover); }
+.writing-controls { display: flex; justify-content: flex-end; align-items: center; }
+.writing-controls button { padding: 0 10px; font-size: 15px; }
+#writingPicker {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 18px;
+  width: min(480px, 96vw);
+  max-height: 88dvh;
+  box-shadow: var(--shadow);
+}
+#writingPicker::backdrop { background: #201d1840; }
+#writingPicker header, #writingPicker footer, #writingResults button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#writingPicker h2 { margin: 0; font: 700 22px var(--book); }
+#writingPicker header button, #writingResults button { border: 0; background: transparent; }
+#writingPicker header button { font-size: 22px; }
+#writingQuery { display: block; width: 100%; margin: 12px 0; font-size: 16px; }
+#writingResults { max-height: 39dvh; overflow: auto; color: var(--muted); font-size: 14px; }
+#writingResults button { text-align: left; width: 100%; min-height: 42px; font-size: 15px; }
+#writingResults button:hover, #writingResults .highlight { background: var(--badge-bg); }
+#writingResults :is(span, strong) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#writingResults span { font-size: 13px; color: var(--muted); max-width: 40%; }
+#writingPicker footer { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 14px; }
+#writingPicker footer button { font-size: 14px; padding-inline: 9px; }
+#linkWritingNote { color: var(--on-action); background: var(--action); border-color: transparent; }
+#writingPicker footer button:disabled { opacity: .5; cursor: default; }
+@media (max-width: 840px) {
+  #findWritingNote span { display: none; }
+  .writing-controls button { padding-inline: 7px; }
+}
+:is(#traceText, #peekBody) ul { padding-left: 1.2em; margin-block: .35em; }
+:is(#traceText, #peekBody) .task-item { list-style: none; margin-left: -1.2em; }
+:is(#traceText, #peekBody) .task-item input {
+  width: .9em;
+  height: .9em;
+  font-size: inherit;
+  padding: 0;
+  vertical-align: middle;
+  margin: 0 .45em 0 0;
+}
+#traceText :is(h1, h2, h3) { margin: .55em 0 .25em; font-size: 1.14em; }
+#traceText pre { white-space: pre-wrap; }
+#traceText p { margin-bottom: .45em; }
+.app-shell.presentation-mode .stage-toolbar > #alternateViews { display: none; }

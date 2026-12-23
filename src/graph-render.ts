@@ -237,7 +237,7 @@ export function renderGraphView(ctx: GraphRenderContext): void {
       const path = state.settings.connectionType === "curve"
         ? detour?.path ?? routeCurve(fromPos, toPos, fromNodeBox, toNodeBox, link.type === "related", state.settings)
         : null;
-      const thickness = state.settings.lineThickness + (isActiveLink || isPreviewLink || isSelectedLink ? 0.8 : 0);
+      const thickness = state.settings.lineThickness + (isSelectedLink || isPreviewLink ? 0.8 : isActiveLink ? 0.45 : 0);
       const linkDepthStyle = getLinkDepthStyle(link.from, link.to);
       const linkPresentation = getLinkGroupPresentation({
         useCalmDepthStyles,
@@ -386,10 +386,11 @@ export function renderGraphView(ctx: GraphRenderContext): void {
       const nodeHeight = box.baseHeight;
       const nodeHitWidth = box.hitBaseWidth;
       const nodeHitHeight = box.hitBaseHeight;
-      const showKindLabel = !!depthStyle || isActive || isConnected || isPreview || isPreviewRelated || state.view.scale >= 1.2;
       const nodeRadius = 13;
       const titleLines = cardTitle(thought.title || "Untitled", nodeWidth - 16, isActive || isMobileLayout() ? 17 : 16);
       const kindText = isInboxThought(thought.id) ? "Inbox" : getKindName(thought.kind);
+      const showKindLabel = (thought.kind !== "thought" || kindText !== "Thought") &&
+        (!!depthStyle || isActive || isConnected || isPreview || isPreviewRelated || state.view.scale >= 1.2);
       const showCreateHandles = !isDeleting && !isSoftDisconnected && (isActive || isPreview);
       const nodeOpacity = isDeleting
         ? 1
@@ -434,7 +435,7 @@ export function renderGraphView(ctx: GraphRenderContext): void {
         const label = fitLabel(kindText, nodeWidth - 36, isMobileLayout() ? 14 : 13, 500);
         const kind = svg("text", { class: "node-kind", y: -12 });
         kind.append(
-          svg("tspan", { fill: isActive ? "#e0d6ff" : getKindColor(thought.kind) }, "●"),
+          svg("tspan", { fill: isActive ? "inherit" : getKindColor(thought.kind) }, "●"),
           svg("tspan", { dx: 6 }, label),
         );
         group.append(kind);

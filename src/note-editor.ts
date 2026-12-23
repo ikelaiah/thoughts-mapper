@@ -4,6 +4,9 @@ import { defaultKeymap, history, historyKeymap, indentWithTab, undo, redo } from
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { syntaxTree } from "@codemirror/language";
 import { type Completion, autocompletion, completionKeymap, startCompletion } from "@codemirror/autocomplete";
+import { bindWritingPreferences } from "./writing-preferences";
+import { notePositions } from "./note-position";
+import { mentionPreview } from "./mention-preview";
 import { formatNote, type Format } from "./note-format";
 import type { Thought } from "./types";
 
@@ -114,16 +117,20 @@ function liveFormatting(options: Options, raw: () => boolean, focused: () => boo
     syntaxTree(state).iterate({ enter(ref) {
       const { name, from, to, node } = ref;
       const line = doc.lineAt(from);
-      const active = editing(line.from, line.to);
+      const active = editing(from, to + 1);
       if (/^ATXHeading/.test(name)) {
         lineStyle(from, "md-heading md-h" + name.slice(-1));
-      } else if (name === "HeaderMark" && !active) {
-        hide(from, to + (doc.sliceString(to, to + 1) === " " ? 1 : 0));
+      } else if (name === "HeaderMark") {
+        if (active) mark(from, to, "md-marker");
+        else hide(from, to + (doc.sliceString(to, to + 1) === " " ? 1 : 0));
       } else if (name === "QuoteMark") {
         lineStyle(from, "md-quote");
-        if (!active) hide(from, to);
-      } else if (name === "ListMark" && /^[-+*]$/.test(doc.sliceString(from, to))) {
+        if (active) mark(from, to, "md-marker");
+        else hide(from, to + (doc.sliceString(to, to + 1) === " " ? 1 : 0));
+      } else if (name === "ListMark") {
+        lineStyle(from, "md-list");
         if (/^ \[[ xX]\] /.test(doc.sliceString(to, line.to))) hide(from, to + 1);
+        else if (!active && /^[-+*]$/.test(doc.sliceString(from, to))) mark(from, to, "md-dot");
         else mark(from, to, "md-bullet");
       } else if (name === "TaskMarker") {
         const checked = doc.sliceString(from, to).toLowerCase() === "[x]";
@@ -148,14 +155,27 @@ function liveFormatting(options: Options, raw: () => boolean, focused: () => boo
         ranges.push(Decoration.replace({ block: true, widget: new Table(rows) }).range(from, to));
         return false;
       } else if (name === "FencedCode" || name === "CodeBlock" || name === "Table") {
-        for (let i = line.number; i <= doc.lineAt(to).number; i++) lineStyle(doc.line(i).from, "md-code");
+        const last = doc.lineAt(to).number;
+        for (let i = line.number; i <= last; i++) {
+          lineStyle(doc.line(i).from, "md-code" + (i === line.number ? " md-code-start" : "") +
+            (i === last ? " md-code-end" : ""));
+        }
+        if (name === "FencedCode") {
+          for (const fence of node.getChildren("CodeMark")) {
+            const row = doc.lineAt(fence.from);
+            if (editing(row.from, row.to)) mark(fence.from, fence.to, "md-marker");
+            else hide(fence.from, fence.to);
+          }
+          const language = node.getChild("CodeInfo");
+          if (language) mark(language.from, language.to, "md-language");
+        }
         return false;
       } else if (["StrongEmphasis", "Emphasis", "Strikethrough", "InlineCode"].includes(name)) {
         mark(from, to, "md-" + name);
-        if (!editing(from, to)) {
-          for (let child = node.firstChild; child; child = child.nextSibling) {
-            if (child.name.endsWith("Mark")) hide(child.from, child.to);
-          }
+        for (let child = node.firstChild; child; child = child.nextSibling) {
+          if (!child.name.endsWith("Mark")) continue;
+          if (editing(from, to)) mark(child.from, child.to, "md-marker");
+          else hide(child.from, child.to);
         }
       } else if (name === "Link" || name === "Image") {
         const wiki = from > 0 && doc.sliceString(from - 1, from) === "[" && doc.sliceString(to, to + 1) === "]";
@@ -165,7 +185,7 @@ function liveFormatting(options: Options, raw: () => boolean, focused: () => boo
           if (target && !editing(from - 1, to + 1)) {
             hide(from - 1, from + 1);
             hide(to - 1, to + 1);
-            mark(from + 1, to - 1, "md-mention", { "data-thought": target.id, title: "Open " + title });
+            mark(from + 1, to - 1, "md-mention", { "data-thought": target.id, role: "link", "aria-label": "Open " + title });
           } else mark(from, to, target ? "md-edit-link" : "md-missing");
         } else {
           const url = node.getChild("URL");
@@ -203,6 +223,37 @@ export function createNoteEditor(host: HTMLElement, options: Options) {
   let raw = false;
   let focused = false;
   let currentId = "";
+  let currentProject = "";
+  const preview = mentionPreview(host, options.thoughts, options.navigate);
+  const buttons = host.querySelectorAll<HTMLButtonElement>("[data-format]");
+  const formats = new Map<string, Format>([
+    ["StrongEmphasis", "bold"], ["Emphasis", "italic"], ["Strikethrough", "strike"],
+    ["BulletList", "bullet"], ["OrderedList", "numbered"], ["Task", "task"],
+    ["InlineCode", "code"], ["FencedCode", "fence"], ["Blockquote", "quote"],
+  ]);
+  function updateTools(state: EditorState) {
+    const { head, empty } = state.selection.main;
+    const active = new Set<Format>();
+    for (let node = syntaxTree(state).resolveInner(head, -1); node; node = node.parent) {
+      if (node.name.startsWith("ATXHeading")) active.add("heading");
+      if (formats.has(node.name)) active.add(formats.get(node.name));
+    }
+    if (active.has("task")) active.delete("bullet");
+    for (const button of buttons) {
+      const format = button.dataset.format as Format;
+      if (format === "mention") {
+        const label = empty ? "Link a thought" : "Link selected text to a thought";
+        if (button.getAttribute("aria-label") !== label) {
+          button.setAttribute("aria-label", label);
+          button.title = empty ? "Link a thought ([[) · Alt+Enter previews a link" : label;
+        }
+        continue;
+      }
+      if (format === "link" || format === "image" || format === "table") continue;
+      const pressed = String(active.has(format));
+      if (button.getAttribute("aria-pressed") !== pressed) button.setAttribute("aria-pressed", pressed);
+    }
+  }
   let lineEnding = "\n";
   const source = host.querySelector<HTMLButtonElement>("[data-source]");
   const menu = host.querySelector<HTMLDetailsElement>("details");
@@ -242,6 +293,21 @@ export function createNoteEditor(host: HTMLElement, options: Options) {
     }),
     Prec.highest(keymap.of(completionKeymap)),
     keymap.of([
+      { key: "Alt-Enter", run(view) {
+        const { head } = view.state.selection.main;
+        const line = view.state.doc.lineAt(head);
+        for (const match of line.text.matchAll(/\[\[([^\]]+)\]\]/g)) {
+          const start = line.from + match.index;
+          if (head < start || head > start + match[0].length) continue;
+          const target = options.resolve(match[1]);
+          const bounds = view.coordsAtPos(head);
+          if (target && bounds) {
+            preview.show(target, bounds, true);
+            return true;
+          }
+        }
+        return false;
+      } },
       { key: "Mod-b", run: () => apply("bold") },
       { key: "Mod-i", run: () => apply("italic") },
       { key: "Mod-Shift-7", run: () => apply("numbered") },
@@ -259,6 +325,7 @@ export function createNoteEditor(host: HTMLElement, options: Options) {
       },
     }),
     EditorView.updateListener.of(update => {
+      if (update.docChanged || update.selectionSet) updateTools(update.state);
       if (update.docChanged) {
         const value = update.state.sliceDoc();
         count(value);
@@ -271,6 +338,8 @@ export function createNoteEditor(host: HTMLElement, options: Options) {
     }),
   ];
   const view = new EditorView({ extensions, parent: host.querySelector(".writing-area") });
+  const positions = notePositions(view, host);
+  bindWritingPreferences(() => view.requestMeasure());
   function apply(format: Format) {
     view.dispatch({ ...formatNote(view.state, format), scrollIntoView: true, userEvent: "input.format" });
     view.focus();
@@ -306,26 +375,35 @@ export function createNoteEditor(host: HTMLElement, options: Options) {
     if (!menu.contains(e.target as Node)) menu.open = false;
   });
   return {
-    load(thought: Thought) {
-      if (currentId === thought.id && view.state.sliceDoc().replace(/\n/g, lineEnding) === thought.note) {
+    remember: positions.remember,
+    restore: positions.restore,
+    load(thought: Thought, project: string) {
+      if (project === currentProject && currentId === thought.id && view.state.sliceDoc().replace(/\n/g, lineEnding) === thought.note) {
         view.dispatch({ effects: refresh.of() });
         return;
       }
+      preview.hide();
       currentId = thought.id;
+      currentProject = project;
       lineEnding = thought.note.match(/\r\n?|\n/)?.[0] || "\n";
-      view.setState(EditorState.create({
-        doc: thought.note, extensions,
-      }));
+      const doc = thought.note.replace(/\r\n?/g, "\n");
+      const selection = positions.switchNote(project, thought.id, doc.length);
+      view.setState(EditorState.create({ doc, extensions, selection }));
+      positions.restore();
+      updateTools(view.state);
       count(thought.note);
       menu.open = false;
     },
     move(parent: HTMLElement) {
       if (host.parentElement !== parent) {
+        preview.hide();
+        positions.remember();
         parent.append(host);
         view.requestMeasure();
+        positions.restore();
       }
     },
     focus() { view.focus(); },
-    reset() { currentId = ""; },
+    reset() { positions.reset(); currentId = ""; },
   };
 }

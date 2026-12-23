@@ -36,6 +36,9 @@ export const kindColourPalette = [
 ];
 
 export const colourSchemes = {
+  paper: { theme: "light", background: "paper" },
+  sage: { theme: "light", background: "sage" },
+  midnight: { theme: "dark", background: "midnight" },
   "light-mint": { theme: "light", background: "pastel-mint" },
   "dark-calm": { theme: "dark", background: "calm" },
   "light-eink": { theme: "light", background: "eink" },
@@ -133,7 +136,7 @@ export const seedState: ProjectState = {
   view: { x: 0, y: 0, scale: 1 },
   settings: {
     theme: "light",
-    background: "pastel-mint",
+    background: "paper",
     calmMode: true,
     depth: 2,
     lineThickness: 1.5,

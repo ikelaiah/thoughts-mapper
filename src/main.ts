@@ -3,7 +3,7 @@ import { kindPath } from "./kind-icon";
 import { captureView, mapScope, viewCamera, type MapScope, type SavedView } from "./saved-views";
 import { openViewPicker } from "./view-picker";
 import { nextCard, touchPair, zoomView } from "./map-interaction";
-import { renderInvestigation, type Route } from "./investigation";
+import { openPathDialog, renderInvestigation, type Route } from "./investigation";
 import { bindWritingPicker } from "./writing-picker";
 import { exploreMap, mapDepth, setBranch, type Exploration, type MapDepth } from "./map-exploration";
 import { placeCard, treePositions } from "./map-placement";
@@ -213,6 +213,8 @@ let noteWorkspaceOpen = false;
 let activeDetailsTab: DetailsTabId = "notes";
 let stageView: StageViewId = "map";
 let pinnedThoughtId: string | null = null;
+let skippedLinks = new Set<string>();
+let traceDestination: string | null = null;
 let investigationRoute: Route | null = null;
 let walkStartId: string | null = null;
 let presentationMode = false;
@@ -324,6 +326,7 @@ function moveVisit(step: number) {
 function applyViewScope(scope: MapScope, pin?: string) {
   // Only restore map navigation. Theme, line styles and card positions stay live.
   Object.assign(state.settings, mapScope(scope));
+  skippedLinks.clear();
   pinnedThoughtId = getThought(pin)?.id || null;
   applySettings();
 }
@@ -767,7 +770,7 @@ function bindEvents() {
     onDocumentPointerUp,
     onDocumentPointerDown,
     onKeyDown: (event) => {
-      if (event.defaultPrevented || event.isComposing || els.shortcutGuide.open || els.writingPicker.open || els.viewPicker.open || els.connectDialog.open ||
+      if (event.defaultPrevented || event.isComposing || els.shortcutGuide.open || els.writingPicker.open || els.viewPicker.open || els.connectDialog.open || els.pathDialog.open ||
         (CSS.supports("selector(:popover-open)") && document.querySelector("#writingPreferences:popover-open"))) return;
       if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
           !isTextEditing(event.target) && !commandPaletteOpen && !snapshotPanelOpen &&
@@ -1140,6 +1143,7 @@ function renameActiveProject() {
 
 function resetProjectSessionState() {
   pinnedThoughtId = null;
+  skippedLinks.clear();
   investigationRoute = null;
   if (draft) endInline();
   els.notePeek.hidden = true;
@@ -1404,7 +1408,13 @@ function refreshInvestigation() {
     pinnedThoughtId = null;
     renderStageView();
   }
-  investigationRoute = renderInvestigation(els, state, pinned, selected, getThoughtByTitle);
+  if (!pinned || pinned.id === selected?.id || traceDestination !== selected?.id) skippedLinks.clear();
+  traceDestination = selected?.id ?? null;
+  if (skippedLinks.size) {
+    const existing = new Set(state.links.map(link => link.id));
+    for (const id of skippedLinks) if (!existing.has(id)) skippedLinks.delete(id);
+  }
+  investigationRoute = renderInvestigation(els, state, pinned, selected, getThoughtByTitle, skippedLinks);
 }
 
 function switchMapWorkspace(investigate: boolean) {
@@ -4854,6 +4864,14 @@ function bindCanvasTools() {
   els.traceRoute.onclick = event => {
     const id = (event.target as Element).closest("button")?.dataset.id;
     if (id) selectThought(id, {browse: true});
+  };
+  els.tracePaths.onclick = () => {
+    if (!pinnedThoughtId || !state.selectedId) return;
+    openPathDialog(els.pathDialog, state, pinnedThoughtId, state.selectedId, skippedLinks, next => {
+      skippedLinks = next;
+      refreshInvestigation();
+      renderGraph();
+    });
   };
   els.tracePin.onclick = () => switchMapWorkspace(true);
   els.traceCompare.onclick = () => {

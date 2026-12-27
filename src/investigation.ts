@@ -4,10 +4,11 @@ import { renderMarkdown } from "./markdown";
 export type Route = { ids: string[]; links: Link[] };
 
 // Follow hierarchy in either direction, retaining the original link for its label and arrow.
-export function traceConnections(start: string, end: string, links: Link[]): Route | null {
+export function traceConnections(start: string, end: string, links: Link[], skipped?: ReadonlySet<string>): Route | null {
   if (start === end) return { ids: [start], links: [] };
   const neighbors = new Map<string, Link[]>();
   for (const link of links) {
+    if (skipped?.has(link.id)) continue;
     for (const id of [link.from, link.to]) {
       if (!neighbors.has(id)) neighbors.set(id, []);
       neighbors.get(id).push(link);
@@ -36,7 +37,7 @@ export function traceConnections(start: string, end: string, links: Link[]): Rou
 }
 
 export function renderInvestigation(els: AppElements, state: ProjectState, pinned: Thought | null,
-  selected: Thought | null, resolve: (title: string) => Thought | null) {
+  selected: Thought | null, resolve: (title: string) => Thought | null, skipped: ReadonlySet<string>) {
   const { traceBar, traceRoute, traceReference, tracePin, traceCompare } = els;
   traceBar.hidden = !pinned || !selected;
   const same = pinned === selected;
@@ -44,7 +45,11 @@ export function renderInvestigation(els: AppElements, state: ProjectState, pinne
   if (traceBar.hidden) return null;
   tracePin.hidden = same;
   traceCompare.textContent = same ? "Open note" : "Compare";
-  const route = traceConnections(pinned.id, selected.id, state.links);
+  const route = traceConnections(pinned.id, selected.id, state.links, skipped);
+  els.tracePaths.hidden = same || (!route && !skipped.size);
+  els.tracePaths.textContent = skipped.size ? "Paths · " + skipped.size : "Paths";
+  els.tracePaths.title = skipped.size ? skipped.size + " skipped · Edit path" : "Try a different path";
+  els.tracePaths.classList.toggle("filtered", !!skipped.size);
   const byId = new Map(state.thoughts.map(t => [t.id, t]));
   const fragment = document.createDocumentFragment();
   const label = (text: string) => {
@@ -80,4 +85,58 @@ export function renderInvestigation(els: AppElements, state: ProjectState, pinne
     els.traceText.innerHTML = pinned.note ? renderMarkdown(pinned.note, resolve) : "<p>No notes yet.</p>";
   }
   return route;
+}
+
+// Stage route changes locally. Escape and close leave the current trace alone.
+export function openPathDialog(dialog: HTMLDialogElement, state: ProjectState, start: string, end: string,
+  skipped: ReadonlySet<string>, apply: (next: Set<string>) => void) {
+  const draft = new Set(skipped);
+  const titles = new Map(state.thoughts.map(t => [t.id, t.title || "Untitled"]));
+  const steps = dialog.querySelector<HTMLElement>(".path-steps");
+  const omissions = dialog.querySelector<HTMLElement>(".path-omissions");
+  const reset = dialog.querySelector<HTMLButtonElement>(".path-reset");
+  const show = dialog.querySelector<HTMLButtonElement>(".path-apply");
+
+  function row(link: Link, from: string, to: string, restore: boolean) {
+    const button = document.createElement("button");
+    button.type = "button";
+    const label = document.createElement("strong");
+    const arrow = link.type === "related" ? " ↔ " : link.from === from ? " → " : " ← ";
+    label.textContent = titles.get(from) + arrow + titles.get(to);
+    const name = document.createElement("small");
+    name.textContent = link.name || (link.type === "related" ? "Related" : "Parent and child");
+    const action = document.createElement("span");
+    action.textContent = restore ? "Restore" : "Skip";
+    button.append(label, name, action);
+    button.onclick = () => {
+      if (restore) draft.delete(link.id);
+      else draft.add(link.id);
+      render();
+    };
+    return button;
+  }
+
+  function render() {
+    const route = traceConnections(start, end, state.links, draft);
+    const count = route?.links.length;
+    dialog.querySelector('[role="status"]').textContent = route
+      ? "Shortest path · " + count + (count === 1 ? " link" : " links")
+      : "No path left. Restore a connection to try again.";
+    steps.replaceChildren();
+    route?.links.forEach((link, i) => steps.append(row(link, route.ids[i], route.ids[i + 1], false)));
+    dialog.querySelector<HTMLElement>(".path-skipped").hidden = !draft.size;
+    omissions.replaceChildren();
+    for (const link of state.links) {
+      if (draft.has(link.id)) omissions.append(row(link, link.from, link.to, true));
+    }
+    reset.disabled = !draft.size;
+    show.disabled = !route && !!draft.size;
+    dialog.querySelector("section").scrollTop = 0;
+    if (dialog.open) dialog.querySelector<HTMLButtonElement>("section button")?.focus();
+  }
+
+  reset.onclick = () => { draft.clear(); render(); };
+  show.onclick = () => { dialog.close(); apply(draft); };
+  render();
+  dialog.showModal();
 }

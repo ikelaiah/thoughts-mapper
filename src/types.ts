@@ -233,6 +233,8 @@ export type AppElements = {
   shortcutGuide: HTMLDialogElement;
   writeMode: HTMLButtonElement;
   investigateMode: HTMLButtonElement;
+  pathDialog: HTMLDialogElement;
+  tracePaths: HTMLButtonElement;
   tracePin: HTMLButtonElement;
   traceCompare: HTMLButtonElement;
   findWritingNote: HTMLButtonElement;

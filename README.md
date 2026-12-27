@@ -1,12 +1,12 @@
 # Thoughts Mapper
 
-![Version](https://img.shields.io/badge/version-0.20.0-4c7fb8)
+![Version](https://img.shields.io/badge/version-0.21.0-4c7fb8)
 ![Status](https://img.shields.io/badge/status-MVP-2f8f83)
 ![Storage](https://img.shields.io/badge/storage-local--first-206b62)
 ![Stack](https://img.shields.io/badge/stack-TypeScript%20%2B%20Vite-d49436)
 ![Build](https://img.shields.io/badge/build-vite-8067b3)
 
-**Version:** `0.20.0`
+**Version:** `0.21.0`
 
 **A calm, visual second brain for people who want connections without complexity.**
 
@@ -42,6 +42,8 @@ Then open the local URL printed by Vite. Your data is saved in this browser usin
 - **Think** keeps the map in front. Create a thought with just a title and add its note later. **Outline** and **Walk** remain available in the toolbar or under **More** on narrower maps.
 - **Write** opens the selected thought in full screen. Edit the title directly and press Enter to continue into the body. Open **Notes** with Ctrl/Cmd+K to find another thought across projects, capture a new one in Inbox, or link a new note to this one. **Done** returns to the previous view.
 - **Investigate** pins the selected thought. Follow other cards or use search. The path bar shows a shortest route through map links, including named relationships. Arrows preserve parent-to-child direction and ↔ marks related thoughts. Select a step to revisit it. **Compare** opens a read-only reference above the current editor. **Pin here** replaces the starting point.
+
+**Try another path.** In Investigate, select a destination and choose **Paths**. Skip a connection to preview the shortest remaining route. Skip more links, restore individual connections or reset all skips. Choose **Show on map** to highlight the result. The number next to Paths counts skipped links. Escape cancels the preview. Skips apply only to this pair of thoughts and clear when you change destination, repin, leave the investigation or restore a saved view. They never delete links or change your saved views.
 
 For example, start at *API timeout*, choose **Investigate**, then follow *Database* to *Slow query*. Compare the symptoms with the query notes while the route stays highlighted. In a connected map the path can reveal intermediate cards temporarily. **Think** clears the pin. Switching projects or reloading also clears it.
 

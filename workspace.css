@@ -880,3 +880,68 @@ body:not([data-background="high-contrast"]) :is(#writingPicker, #viewPicker, #sh
 @media (forced-colors: active) {
   dialog { border: 1px solid CanvasText; }
 }
+
+/* Link existing thoughts */
+#connectDialog {
+  width: min(560px, 100vw - 24px);
+  max-width: none;
+  height: min(680px, 90dvh);
+  max-height: none;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  color: var(--ink);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+#connectDialog[open] { display: flex; flex-direction: column; gap: 12px; }
+#connectDialog::backdrop { background: rgb(26 22 46 / 32%); backdrop-filter: blur(3px); }
+#connectDialog :is(header,footer) { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#connectHeading { margin: 0; font: 600 23px/1.2 var(--book); }
+#connectDialog button { min-height: 40px; border: 0; border-radius: 9px; background: transparent; color: inherit; padding: 6px 12px; }
+#connectDialog header button { font-size: 22px; color: var(--muted); }
+#connectDialog button:enabled:hover, #connectChoices .highlight { background: var(--row-hover); }
+.connect-source, #connectStatus, #connectChoices { color: var(--muted); font-size: 14px; }
+.connect-source, #connectStatus, #connectPicked button, .connect-row > * { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#connectAnchor { color: var(--ink); font-weight: 600; }
+#connectDirection { display: grid; grid-template-columns: repeat(3,1fr); background: var(--stage-bg); border-radius: 11px; padding: 3px; }
+#connectDirection button[aria-pressed=true], #connectDialog #connectApply { background: var(--action); color: var(--on-action); font-weight: 600; }
+#connectDialog #connectApply { flex: none; padding-inline: 16px; }
+#connectApply:disabled { opacity: .55; }
+#connectQuery { width: 100%; font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-strong); color: var(--ink); }
+#connectPicked { display: flex; flex-wrap: wrap; gap: 6px; max-height: 76px; overflow: auto; }
+#connectPicked:empty { display: none; }
+#connectPicked button { max-width: 100%; min-height: 34px; border-radius: 20px; font-size: 14px; }
+#connectPicked button, #connectChoices button[aria-pressed=true], #connectChoices mark { color: var(--accent-strong); background: var(--badge-bg); }
+#connectChoices { overflow-y: auto; flex: 1; scrollbar-width: thin; }
+#connectChoices button { display: grid; width: 100%; }
+#connectChoices .connect-row {
+  grid-template-columns: 20px minmax(0,1fr) auto;
+  gap: 3px 10px;
+  text-align: left;
+  align-items: center;
+  padding: 10px;
+  color: var(--ink);
+}
+.connect-row::before { content: ""; grid-row: 1 / 3; width: 18px; height: 18px; border-radius: 6px; border: 1px solid var(--line); }
+.connect-row[aria-pressed=true]::before { content: "✓"; text-align: center; line-height: 18px; background: var(--action); color: var(--on-action); }
+.connect-row strong { font-size: 16px; font-weight: 600; }
+.connect-row small { grid-column: 2; font-size: 13px; color: var(--muted); }
+.connect-row span { grid-column: 3; grid-row: 1 / 3; font-size: 13px; }
+#connectChoices .connect-row:disabled { color: var(--muted); opacity: 1; }
+.connect-row:disabled::before { visibility: hidden; }
+#connectChoices .highlight { outline: 2px solid var(--action); outline-offset: -2px; }
+#connectDialog footer { padding-top: 12px; border-top: 1px solid var(--line); }
+.connections-heading #addConnection { margin-left: 4px; }
+@media (max-width: 520px), (max-height: 560px) {
+  #connectDialog[open] { padding: 12px; gap: 7px; height: calc(100dvh - 16px); }
+  #connectHeading { font-size: 19px; }
+  #connectDialog button { padding-inline: 7px; }
+  #connectDialog footer { padding-top: 6px; }
+  #connectPicked { max-height: 36px; }
+}
+@media (max-height: 440px) {
+  #connectDialog header h2 { display: none; }
+  #connectDialog header { position: absolute; right: 8px; top: 4px; }
+  .connect-source { padding-right: 38px; line-height: 26px; }
+}

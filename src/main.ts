@@ -1,3 +1,4 @@
+import { openConnections, planConnections } from "./connect-picker";
 import { kindPath } from "./kind-icon";
 import { captureView, mapScope, viewCamera, type MapScope, type SavedView } from "./saved-views";
 import { openViewPicker } from "./view-picker";
@@ -766,7 +767,7 @@ function bindEvents() {
     onDocumentPointerUp,
     onDocumentPointerDown,
     onKeyDown: (event) => {
-      if (event.defaultPrevented || event.isComposing || els.shortcutGuide.open || els.writingPicker.open || els.viewPicker.open ||
+      if (event.defaultPrevented || event.isComposing || els.shortcutGuide.open || els.writingPicker.open || els.viewPicker.open || els.connectDialog.open ||
         (CSS.supports("selector(:popover-open)") && document.querySelector("#writingPreferences:popover-open"))) return;
       if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey &&
           !isTextEditing(event.target) && !commandPaletteOpen && !snapshotPanelOpen &&
@@ -2112,6 +2113,7 @@ function renderGraph(highlightsOnly = false) {
   for (const button of depth.querySelectorAll("button")) {
     button.setAttribute("aria-pressed", String(button.dataset.depth === String(mapDepth(state.settings))));
   }
+  els.connectMenu.disabled = !state.selectedId;
   els.focusBranch.disabled = !getGraphFocusId();
   els.followSelection.textContent = directView() ? "Stop following links" : "Follow direct links";
   els.followSelection.hidden = !isCalmMode();
@@ -2295,6 +2297,44 @@ function addThought(title: string, anchorId = state.selectedId, relation: LinkRe
 
   selectThought(thought.id, { center: options.center, browse: options.browse });
   return thought;
+}
+
+function showConnections() {
+  closeMoreMenu();
+  const anchor = getSelectedThought();
+  if (!anchor) return;
+  const project = appData.activeProjectId;
+  openConnections(els, anchor, state.links,
+    query => findNotes(appData, state, query, "all", recent, "", false, "current"),
+    (ids, relation) => {
+      if (project !== appData.activeProjectId || getSelectedThought() !== anchor) return;
+      const additions = planConnections(state, anchor.id, ids, relation);
+      if (!additions.length) return;
+      const before = getVisualPositions();
+      pushHistory();
+      if (!directView()) {
+        saveLayout(before);
+        if (connectedView()) exposeChildren(anchor.id);
+      }
+      for (const { target, link } of additions) {
+        // Each placement needs to see the preceding cards and their new links.
+        if (!directView()) joinLayout(anchor, target, relation, layoutCards());
+        state.links.push(link);
+      }
+      renderThoughtList();
+      renderDetails();
+      renderOutline();
+      renderWalk();
+      const positions = computeFocusPositions();
+      runGraphTransition({
+        fromPositions: before, toPositions: positions,
+        toView: directView() ? getFocusView(anchor.id, positions) : state.view,
+        appearingLinkIds: additions.map(item => item.link.id),
+      });
+      persistState();
+      if (noteWorkspaceOpen) editor.focus();
+      else if (stageView === "map" && !mobileDetailsOpen) focusCanvas();
+    });
 }
 
 function addLink(activeId: string | null, targetId: string | null, relation: LinkRelation = "parent-of") {
@@ -3673,6 +3713,9 @@ function bindWorkspaceTools() {
     if (els.quickCaptureForm.hidden) focusQuickCapture();
     else showCaptureForm(false);
   };
+  for (const button of [els.connectMap, els.connectMenu, els.connectNote, els.connectWriting]) {
+    button.onclick = showConnections;
+  }
   els.addConnection.onclick = () => {
     setDetailsTab("links");
     els.linkTargetInput.focus();
@@ -4746,6 +4789,10 @@ function canvasShortcut(event: KeyboardEvent): boolean {
   if (target === els.graph && !pointerMode && !pinch) {
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(key)) {
       moveSelection(key, id);
+      return true;
+    }
+    if (state.selectedId && key.toLowerCase() === "l") {
+      showConnections();
       return true;
     }
     if (key.toLowerCase() === "v") {

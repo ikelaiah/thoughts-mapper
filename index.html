@@ -155,6 +155,7 @@
             <button id="smallSearch" type="button">Search notes</button>
             <button id="undoButton" type="button" title="Undo" aria-label="Undo">Undo</button>
             <button id="redoButton" type="button" title="Redo" aria-label="Redo">Redo</button>
+            <button id="connectMenu" type="button" aria-haspopup="dialog">Link existing thoughts</button>
             <button id="focusBranch" type="button">Focus on selection</button>
             <button id="followSelection" type="button">Follow direct links</button>
             <button id="centerButton" type="button" title="Center thought" aria-label="Center thought">Center thought</button>
@@ -173,6 +174,7 @@
         </div>
         <div id="browseBar" hidden>
           <button id="openSelection" type="button"></button>
+          <button id="connectMap" type="button" title="Link existing thoughts (L)" aria-label="Link existing thoughts" aria-haspopup="dialog"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/></svg></button>
         </div>
         <div class="line-key"><span>Hierarchy</span><span>Related</span></div>
         <div class="zoom-tools" role="group" aria-label="Map zoom">
@@ -352,6 +354,7 @@
               </section>
             </div>
             <div class="connections-heading">Linked notes <span id="shortcutCount"></span>
+              <button id="connectNote" type="button" aria-label="Link existing thoughts" aria-haspopup="dialog">Link</button>
               <button id="addConnection" title="Manage connections" aria-label="Manage connections">Manage</button>
             </div>
             <div id="noteConnections"></div>
@@ -446,6 +449,7 @@
           </button>
           <input id="noteWorkspaceTitle" aria-label="Note title" maxlength="80" placeholder="Untitled" autocomplete="off" />
           <div class="writing-controls">
+            <button id="connectWriting" type="button" title="Link existing thoughts" aria-label="Link existing thoughts" aria-haspopup="dialog"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/></svg></button>
             <button id="findWritingNote" type="button" title="Find or create a note (Ctrl+K)" aria-label="Find or create a note"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><span>Notes</span></button>
           <button class="type-settings" type="button" popovertarget="writingPreferences" title="Writing preferences" aria-label="Writing preferences">Aa</button>
           </div>
@@ -454,6 +458,25 @@
       </div>
     </section>
 
+    <dialog id="connectDialog" aria-labelledby="connectHeading" aria-describedby="connectAnchor">
+      <header>
+        <h2 id="connectHeading">Link existing thoughts</h2>
+        <form method="dialog"><button aria-label="Cancel linking">×</button></form>
+      </header>
+      <div class="connect-source">Position relative to <span id="connectAnchor"></span></div>
+      <div id="connectDirection" role="group" aria-label="Position of selected thoughts relative to this thought">
+        <button type="button" data-relation="child-of">Above</button>
+        <button type="button" data-relation="related">Beside</button>
+        <button type="button" data-relation="parent-of">Below</button>
+      </div>
+      <input id="connectQuery" type="search" placeholder="Search this project…" aria-label="Search this project" aria-controls="connectChoices" autocomplete="off" autofocus>
+      <div id="connectPicked" role="group" aria-label="Selected thoughts"></div>
+      <div id="connectChoices" role="group" aria-label="Matching thoughts"></div>
+      <footer>
+        <span id="connectStatus" role="status"></span>
+        <button type="button" id="connectApply" title="Link selected thoughts (Ctrl or Command + Enter)" disabled>Link thoughts</button>
+      </footer>
+    </dialog>
     <dialog id="writingPicker" closedby="any" aria-labelledby="writingPickerTitle">
       <header><h2 id="writingPickerTitle">Find or create a note</h2>
         <form method="dialog"><button aria-label="Close note finder">×</button></form>
@@ -611,6 +634,7 @@
       <p>Click a card to select it. Double-click to focus on its connections.</p>
       <dl>
         <dt>Move between cards</dt><dd>Arrow keys</dd>
+        <dt>Link existing thoughts</dt><dd>L</dd>
         <dt>Saved views</dt><dd>V</dd>
         <dt>Toggle a branch</dt><dd>B</dd>
         <dt>Zoom in / out</dt><dd>+ / −</dd>

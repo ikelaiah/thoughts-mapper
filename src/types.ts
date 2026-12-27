@@ -264,6 +264,18 @@ export type AppElements = {
   viewList: HTMLDivElement;
   viewFeedback: HTMLDivElement;
   viewSummary: HTMLDivElement;
+  connectMap: HTMLButtonElement;
+  connectMenu: HTMLButtonElement;
+  connectNote: HTMLButtonElement;
+  connectWriting: HTMLButtonElement;
+  connectDialog: HTMLDialogElement;
+  connectAnchor: HTMLSpanElement;
+  connectQuery: HTMLInputElement;
+  connectChoices: HTMLDivElement;
+  connectPicked: HTMLDivElement;
+  connectStatus: HTMLSpanElement;
+  connectApply: HTMLButtonElement;
+  connectDirection: HTMLDivElement;
   backButton: HTMLButtonElement;
   forwardButton: HTMLButtonElement;
   referencesList: HTMLElement;

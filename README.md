@@ -1,16 +1,22 @@
 # Thoughts Mapper
 
-![Version](https://img.shields.io/badge/version-0.19.0-4c7fb8)
+![Version](https://img.shields.io/badge/version-0.20.0-4c7fb8)
 ![Status](https://img.shields.io/badge/status-MVP-2f8f83)
 ![Storage](https://img.shields.io/badge/storage-local--first-206b62)
 ![Stack](https://img.shields.io/badge/stack-TypeScript%20%2B%20Vite-d49436)
 ![Build](https://img.shields.io/badge/build-vite-8067b3)
 
-**Version:** `0.19.0`
+**Version:** `0.20.0`
 
 **A calm, visual second brain for people who want connections without complexity.**
 
 Thoughts Mapper is a private, local-first thinking inbox that helps you place ideas deliberately, review loose thoughts, and trace connections between notes.
+
+## Link existing thoughts
+
+Select a card and press **L** on the map, or use the chain button on the map or in the writing workspace. Search the current project by title, tag or note text. Pick several results across searches. Choose **Above** for parents, **Beside** for related thoughts or **Below** for children. Existing cards keep their places on the map.
+
+Use the arrow keys and **Enter** to toggle results. **Ctrl/⌘ + Enter** links the selection. **Escape** cancels. One map undo removes the whole batch. Existing links keep their names and direction. Use **Manage** to edit them.
 
 ## 🚀 Quick Start
 

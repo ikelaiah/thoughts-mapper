@@ -463,14 +463,23 @@
       <header><h2 id="pathHeading">Explore paths</h2>
         <form method="dialog"><button aria-label="Cancel path changes">×</button></form>
       </header>
-      <p id="pathHint">Skip a connection to try another route. Your map links stay intact.</p>
-      <section>
+      <div class="path-mode" role="group" aria-label="Path view">
+        <button type="button" class="path-links" aria-pressed="true">Connections</button>
+        <button type="button" class="path-read" aria-pressed="false">Notes</button>
+      </div>
+      <p id="pathHint" role="status"></p>
+      <section class="path-connections">
         <h3 role="status"></h3>
         <div class="path-steps"></div>
         <h3 class="path-skipped">Skipped connections</h3>
         <div class="path-omissions"></div>
       </section>
-      <footer>
+      <section class="path-notes" tabindex="0" aria-label="Notes in path order" hidden></section>
+      <footer class="path-export" hidden>
+        <button type="button" class="path-copy">Copy Markdown</button>
+        <button type="button" class="path-download">Download .md</button>
+      </footer>
+      <footer class="path-actions">
         <button type="button" class="path-reset">Reset skips</button>
         <button type="button" class="path-apply">Show on map</button>
       </footer>

@@ -4871,7 +4871,7 @@ function bindCanvasTools() {
       skippedLinks = next;
       refreshInvestigation();
       renderGraph();
-    });
+    }, markdown => downloadFile("investigation.md", markdown, "text/markdown"));
   };
   els.tracePin.onclick = () => switchMapWorkspace(true);
   els.traceCompare.onclick = () => {

@@ -1,4 +1,5 @@
 import type { AppElements, Link, ProjectState, Thought } from "./types";
+import { pathNotes, pathMarkdown, renderPathNotes } from "./path-notes";
 import { renderMarkdown } from "./markdown";
 
 export type Route = { ids: string[]; links: Link[] };
@@ -89,13 +90,57 @@ export function renderInvestigation(els: AppElements, state: ProjectState, pinne
 
 // Stage route changes locally. Escape and close leave the current trace alone.
 export function openPathDialog(dialog: HTMLDialogElement, state: ProjectState, start: string, end: string,
-  skipped: ReadonlySet<string>, apply: (next: Set<string>) => void) {
+  skipped: ReadonlySet<string>, apply: (next: Set<string>) => void, download: (markdown: string) => void) {
   const draft = new Set(skipped);
   const titles = new Map(state.thoughts.map(t => [t.id, t.title || "Untitled"]));
   const steps = dialog.querySelector<HTMLElement>(".path-steps");
   const omissions = dialog.querySelector<HTMLElement>(".path-omissions");
   const reset = dialog.querySelector<HTMLButtonElement>(".path-reset");
   const show = dialog.querySelector<HTMLButtonElement>(".path-apply");
+
+  const links = dialog.querySelector<HTMLButtonElement>(".path-links");
+  const read = dialog.querySelector<HTMLButtonElement>(".path-read");
+  const notes = dialog.querySelector<HTMLElement>(".path-notes");
+  const hint = dialog.querySelector<HTMLElement>("#pathHint");
+  const copy = dialog.querySelector<HTMLButtonElement>(".path-copy");
+  const save = dialog.querySelector<HTMLButtonElement>(".path-download");
+  let route: Route | null;
+  let markdown = "";
+
+  function setReading(active: boolean) {
+    links.setAttribute("aria-pressed", String(!active));
+    read.setAttribute("aria-pressed", String(active));
+    dialog.querySelector<HTMLElement>(".path-connections").hidden = active;
+    dialog.querySelector<HTMLElement>(".path-actions").hidden = active;
+    dialog.querySelector<HTMLElement>(".path-export").hidden = !active;
+    notes.hidden = !active;
+    hint.textContent = active ? "Read-only notes from this path, in order." :
+      "Skip a connection to try another route. Your map links stay intact.";
+    if (active && route) {
+      const entries = pathNotes(route, state.thoughts);
+      renderPathNotes(notes, entries);
+      notes.scrollTop = 0;
+      markdown = pathMarkdown(entries);
+    } else {
+      notes.replaceChildren();
+      markdown = "";
+    }
+  }
+
+  links.onclick = () => setReading(false);
+  read.onclick = () => setReading(true);
+  save.onclick = () => download(markdown);
+  copy.onclick = async function copyHandler() {
+    const content = markdown;
+    let message: string;
+    try {
+      await navigator.clipboard.writeText(content);
+      message = "Markdown copied.";
+    } catch {
+      message = "Clipboard unavailable. Download the Markdown file instead.";
+    }
+    if (dialog.open && copy.onclick === copyHandler && content === markdown) hint.textContent = message;
+  };
 
   function row(link: Link, from: string, to: string, restore: boolean) {
     const button = document.createElement("button");
@@ -117,9 +162,11 @@ export function openPathDialog(dialog: HTMLDialogElement, state: ProjectState, s
   }
 
   function render() {
-    const route = traceConnections(start, end, state.links, draft);
+    route = traceConnections(start, end, state.links, draft);
+    read.disabled = !route;
+    read.textContent = route ? "Notes (" + route.ids.length + ")" : "Notes";
     const count = route?.links.length;
-    dialog.querySelector('[role="status"]').textContent = route
+    dialog.querySelector('.path-connections [role="status"]').textContent = route
       ? "Shortest path · " + count + (count === 1 ? " link" : " links")
       : "No path left. Restore a connection to try again.";
     steps.replaceChildren();
@@ -137,6 +184,7 @@ export function openPathDialog(dialog: HTMLDialogElement, state: ProjectState, s
 
   reset.onclick = () => { draft.clear(); render(); };
   show.onclick = () => { dialog.close(); apply(draft); };
+  setReading(false);
   render();
   dialog.showModal();
 }

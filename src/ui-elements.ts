@@ -64,6 +64,8 @@ export function collectAppElements(root: ParentNode = document): AppElements {
     shortcutGuide: required("#shortcutGuide"),
     writeMode: required("#writeMode"),
     investigateMode: required("#investigateMode"),
+    pathDialog: required("#pathDialog"),
+    tracePaths: required("#tracePaths"),
     tracePin: required("#tracePin"),
     traceCompare: required("#traceCompare"),
     findWritingNote: required("#findWritingNote"),

@@ -43,3 +43,26 @@ describe("tracing a pinned thought", () => {
     expect(traceConnections("5000", "0", chain)?.ids).toHaveLength(5001);
   });
 });
+
+describe("temporary investigation paths", () => {
+  it("finds a longer path in either direction without editing the original links", () => {
+    const before = structuredClone(links);
+    const skipped = new Set(["5"]);
+    expect(traceConnections("a", "d", links, skipped)?.ids).toEqual(["a", "b", "c", "d"]);
+    expect(traceConnections("d", "a", links, skipped)?.ids).toEqual(["d", "c", "b", "a"]);
+    expect(links).toEqual(before);
+    expect(traceConnections("a", "d", links)?.ids).toEqual(["a", "e", "d"]);
+  });
+
+  it("handles a disconnected route and restores it after clearing skips", () => {
+    const skipped = new Set(["1", "4", "missing"]);
+    expect(traceConnections("a", "d", links, skipped)).toBeNull();
+    skipped.clear();
+    expect(traceConnections("a", "d", links, skipped)).toEqual(traceConnections("a", "d", links));
+  });
+
+  it("skips only the named edge when two thoughts have parallel links", () => {
+    const other: Link = { id: "6", from: "b", to: "a", type: "related", name: "Evidence" };
+    expect(traceConnections("a", "b", [...links, other], new Set(["1"]))?.links).toEqual([other]);
+  });
+});

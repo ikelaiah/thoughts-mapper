@@ -945,3 +945,42 @@ body:not([data-background="high-contrast"]) :is(#writingPicker, #viewPicker, #sh
   #connectDialog header { position: absolute; right: 8px; top: 4px; }
   .connect-source { padding-right: 38px; line-height: 26px; }
 }
+
+/* Temporary investigation routes */
+#traceBar #tracePaths.filtered { color: var(--accent-strong); background: var(--badge-bg); }
+#traceBar #tracePaths[hidden] { display: none; }
+@container (max-width: 390px) {
+  #traceBar:has(#tracePaths:not([hidden])) #tracePin span { display: none; }
+}
+#pathDialog {
+  width: min(500px, 100vw - 24px);
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  color: var(--ink);
+  padding: clamp(12px, 4vw, 22px);
+  box-shadow: var(--shadow);
+}
+#pathDialog[open] { display: flex; flex-direction: column; }
+#pathDialog::backdrop { background: rgb(26 22 46 / 32%); backdrop-filter: blur(3px); }
+#pathDialog :is(header,footer) { display: flex; align-items: center; justify-content: space-between; }
+#pathHeading { margin: 0; font: 600 24px/1.2 var(--book); }
+#pathHint { color: var(--muted); font-size: 15px; line-height: 1.5; margin: 4px 0; }
+#pathDialog section { overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+#pathDialog h3 { font-size: 14px; color: var(--muted); margin: 18px 0 8px; }
+#pathDialog button { background: transparent; border: 0; border-radius: 10px; color: var(--ink); padding: 8px 12px; min-height: 42px; font-size: 15px; }
+#pathDialog button:enabled:hover { background: var(--row-hover); }
+#pathDialog button:disabled { opacity: .5; }
+#pathDialog header button { font-size: 22px; }
+#pathDialog section button {
+  width: 100%; display: grid; grid-template-columns: minmax(0,1fr) auto;
+  text-align: left; gap: 4px 10px; padding: 12px;
+  background: var(--stage-bg); margin-bottom: 5px; overflow-wrap: anywhere;
+}
+#pathDialog section small { color: var(--muted); grid-column: 1; font-size: 13px; }
+#pathDialog section span { color: var(--accent-strong); grid-column: 2; grid-row: 1/3; align-self: center; font-weight: 600; }
+#pathDialog .path-omissions button { background: transparent; border: 1px solid var(--line); }
+#pathDialog footer { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 14px; }
+#pathDialog footer .path-apply { background: var(--action); color: var(--on-action); font-weight: 600; }

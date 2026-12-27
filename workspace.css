@@ -591,9 +591,9 @@ body[data-background="high-contrast"] .node .node-shell { stroke-width: 2; }
   #findWritingNote span { display: none; }
   .writing-controls button { padding-inline: 7px; }
 }
-:is(#traceText, #peekBody) ul { padding-left: 1.2em; margin-block: .35em; }
-:is(#traceText, #peekBody) .task-item { list-style: none; margin-left: -1.2em; }
-:is(#traceText, #peekBody) .task-item input {
+:is(#traceText, #peekBody, .path-body) ul { padding-left: 1.2em; margin-block: .35em; }
+:is(#traceText, #peekBody, .path-body) .task-item { list-style: none; margin-left: -1.2em; }
+:is(#traceText, #peekBody, .path-body) .task-item input {
   width: .9em;
   height: .9em;
   font-size: inherit;
@@ -971,7 +971,7 @@ body:not([data-background="high-contrast"]) :is(#writingPicker, #viewPicker, #sh
 #pathDialog section { overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
 #pathDialog h3 { font-size: 14px; color: var(--muted); margin: 18px 0 8px; }
 #pathDialog button { background: transparent; border: 0; border-radius: 10px; color: var(--ink); padding: 8px 12px; min-height: 42px; font-size: 15px; }
-#pathDialog button:enabled:hover { background: var(--row-hover); }
+#pathDialog button:enabled:hover:where(:not(.path-download, .path-apply, [aria-pressed=true])) { background: var(--row-hover); }
 #pathDialog button:disabled { opacity: .5; }
 #pathDialog header button { font-size: 22px; }
 #pathDialog section button {
@@ -984,3 +984,38 @@ body:not([data-background="high-contrast"]) :is(#writingPicker, #viewPicker, #sh
 #pathDialog .path-omissions button { background: transparent; border: 1px solid var(--line); }
 #pathDialog footer { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 14px; }
 #pathDialog footer .path-apply { background: var(--action); color: var(--on-action); font-weight: 600; }
+
+/* Read the current route without navigating away from it. */
+#pathDialog [hidden] { display: none; }
+#pathDialog:has(.path-notes:not([hidden])) { width: min(640px, 100vw - 24px); }
+#pathDialog .path-mode {
+  display: grid; grid-template-columns: 1fr 1fr;
+  padding: 3px; margin: 8px 0; background: var(--stage-bg); border-radius: 12px;
+}
+#pathDialog .path-mode button[aria-pressed=true], #pathDialog footer .path-download {
+  background: var(--action); color: var(--on-action); font-weight: 600;
+}
+#pathDialog section { min-height: 0; }
+#pathDialog .path-notes { padding: 0 6px; overflow-wrap: anywhere; }
+.path-notes article { padding: 16px 0; }
+.path-notes article + article { border-top: 1px solid var(--line); }
+.path-notes article > small { white-space: pre-wrap; color: var(--accent-strong); font-size: 14px; font-weight: 600; }
+#pathDialog .path-notes article > h3 { margin: 5px 0 8px; color: var(--ink); font: 600 22px/1.25 var(--book); }
+.path-body { font-size: 16px; line-height: 1.6; }
+.path-body.empty { font-style: italic; color: var(--muted); }
+.path-body > :first-child { margin-top: 0; }
+.path-body > :last-child { margin-bottom: 0; }
+#pathDialog .path-body :is(h1,h2,h3,h4,h5,h6) { font: 600 1.1em/1.4 var(--sans); color: var(--ink); }
+.path-body pre { white-space: pre-wrap; padding: 10px; border-radius: 8px; background: var(--stage-bg); }
+.path-body blockquote { margin-inline: 0; border-left: 3px solid var(--line); padding-left: 12px; }
+#pathDialog .path-body .task-item input { min-height: 0; }
+.path-body p { margin-block: .5em; }
+.path-body strong { font-weight: 700; }
+@media (max-width: 390px) {
+  #pathDialog button { padding-inline: 8px; font-size: 14px; }
+}
+@media (max-height: 480px) {
+  #pathDialog { padding-block: 6px; }
+  #pathDialog .path-mode, #pathDialog footer { margin-block: 2px; padding-block: 2px; }
+  #pathHint { font-size: 13px; margin: 0; }
+}

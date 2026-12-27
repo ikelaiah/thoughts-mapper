@@ -1,3 +1,4 @@
+import { kindPath } from "./kind-icon";
 import { NODE_CREATE_HANDLE_GAP } from "./constants";
 import { type CardBounds, bypassCard, getCurvePath, getTrimmedLinkEndpoints, routeCurve } from "./graph-layout";
 import type { AppElements, CreateHandlePreview, GraphDepthStyle, GraphEffects, Link, NodeBox, PositionMap, ProjectState, SvgAttrs, Thought } from "./types";
@@ -83,7 +84,7 @@ export type GraphRenderContext = {
 let textContext: CanvasRenderingContext2D;
 function fitLabel(value: string, width: number, size: number, weight: number) {
   textContext ??= document.createElement("canvas").getContext("2d");
-  textContext.font = `${weight} ${size}px Inter, "Segoe UI", Arial, sans-serif`;
+  textContext.font = `${weight} ${size}px "DM Sans", "Segoe UI", Arial, sans-serif`;
   const measure = (text: string) => textContext.measureText(text).width;
   if (measure(value) <= width) return value;
   const chars = Array.from(value);
@@ -98,12 +99,12 @@ function fitLabel(value: string, width: number, size: number, weight: number) {
 }
 
 function cardTitle(title: string, width: number, size: number) {
-  const first = fitLabel(title, width, size, 600);
+  const first = fitLabel(title, width, size, 680);
   if (title === first) return [title];
   const prefix = first.slice(0, -1);
   const lastSpace = prefix.lastIndexOf(" ");
   const split = lastSpace > prefix.length / 2 ? lastSpace : prefix.length;
-  return [title.slice(0, split), fitLabel(title.slice(split).trimStart(), width, size, 600)];
+  return [title.slice(0, split), fitLabel(title.slice(split).trimStart(), width, size, 680)];
 }
 
 // Retain unchanged SVG groups. Only insert replacements, preserving paint order.
@@ -405,8 +406,7 @@ export function renderGraphView(ctx: GraphRenderContext) {
       const nodeRadius = 13;
       const titleLines = cardTitle(thought.title || "Untitled", nodeWidth - 16, isActive || isMobileLayout() ? 17 : 16);
       const kindText = isInboxThought(thought.id) ? "Inbox" : getKindName(thought.kind);
-      const showKindLabel = (thought.kind !== "thought" || kindText !== "Thought") &&
-        (!!depthStyle || isActive || isConnected || isPreview || isPreviewRelated || state.view.scale >= 1.2);
+      const showKindLabel = (!!depthStyle || isActive || isConnected || isPreview || isPreviewRelated || state.view.scale >= 1.2);
       const showCreateHandles = !isDeleting && !isSoftDisconnected && (isActive || isPreview);
       const nodeOpacity = isDeleting
         ? 1
@@ -424,6 +424,8 @@ export function renderGraphView(ctx: GraphRenderContext) {
         role: "group",
         "aria-label": thought.title + " · " + kindText,
         "aria-current": String(isActive),
+        "data-kind": thought.kind,
+        style: "--kind:" + getKindColor(thought.kind),
         opacity: nodeOpacity,
       });
       group.append(svg("title", {}, `${thought.title} · ${kindText}`));
@@ -451,13 +453,16 @@ export function renderGraphView(ctx: GraphRenderContext) {
         }),
       );
       if (showKindLabel && titleLines.length === 1) {
-        const label = fitLabel(kindText, nodeWidth - 36, isMobileLayout() ? 14 : 13, 500);
-        const kind = svg("text", { class: "node-kind", y: -12 });
-        kind.append(
-          svg("tspan", { fill: isActive ? "inherit" : getKindColor(thought.kind) }, "●"),
-          svg("tspan", { dx: 6 }, label),
+        const label = fitLabel(kindText, nodeWidth - 38, 13, 550);
+        const left = -(textContext.measureText(label).width + 20) / 2;
+        group.append(
+          svg("path", {
+            class: "kind-glyph", d: kindPath(thought.kind), fill: "none",
+            transform: `translate(${left} -21) scale(.65)`,
+            "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round",
+          }),
+          svg("text", { class: "node-kind", x: 10, y: -13 }, label),
         );
-        group.append(kind);
       }
       titleLines.forEach((text, index) => {
         const y = titleLines.length > 1 ? index * 21 - 10 : showKindLabel ? 12 : 1;

@@ -10,7 +10,7 @@
   --badge-bg: rgba(42, 132, 122, 0.12);
   --toolbar-glass: rgba(251, 252, 250, 0.78);
   --ink: #17222a;
-  --muted: #64737b;
+  --muted: #566671;
   --line: #d5dfda;
   --line-strong: #b3c4bd;
   --node-fill: rgba(255, 255, 255, 0.94);
@@ -4124,7 +4124,7 @@ body[data-background="pastel-mint"][data-theme="light"] .map-stage {
 }
 .node.active .node-shell {filter:drop-shadow(0 5px 9px #4931af36)}
 @media(max-width:980px) {
-  .note-actions {height:45px;margin-bottom:3px}
+  .note-actions {height:51px;padding-bottom:6px;margin-bottom:3px}
   #contextMenu:has(#nodeCreateForm:not([hidden])) {left:50%!important;transform:translateX(-50%);top:12vh!important;max-height:78dvh}
   .thought-title-input {font-size:27px}
   .left-panel .new-actions {flex:none}

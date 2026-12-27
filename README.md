@@ -1,12 +1,12 @@
 # Thoughts Mapper
 
-![Version](https://img.shields.io/badge/version-0.18.0-4c7fb8)
+![Version](https://img.shields.io/badge/version-0.19.0-4c7fb8)
 ![Status](https://img.shields.io/badge/status-MVP-2f8f83)
 ![Storage](https://img.shields.io/badge/storage-local--first-206b62)
 ![Stack](https://img.shields.io/badge/stack-TypeScript%20%2B%20Vite-d49436)
 ![Build](https://img.shields.io/badge/build-vite-8067b3)
 
-**Version:** `0.18.0`
+**Version:** `0.19.0`
 
 **A calm, visual second brain for people who want connections without complexity.**
 
@@ -41,7 +41,7 @@ For example, start at *API timeout*, choose **Investigate**, then follow *Databa
 
 ### Saved views
 
-To pick up an investigation later, pin a starting thought, follow a few connections and open the branches you need. Choose **Saved views** in the toolbar (under **More** on smaller screens), name the view and press **Save**. You can also save an ordinary Think map.
+To pick up an investigation later, pin a starting thought, follow a few connections and open the branches you need. Choose the **Saved views** bookmark on the left (under **More** on smaller screens), name the view and press **Save**. You can also save an ordinary Think map.
 
 - Press **V** with the map focused to open your views. Choose one to restore the selected thought, depth, open and closed branches, zoom, pan and investigation pin. **Back** returns to where you were. You can also search for a view by name in the command palette with Ctrl/Cmd+P.
 - Views use the latest notes, connections and card positions. For example, if you add evidence to *Slow query*, reopening a saved *Checkout timeout* investigation shows that evidence. The route is recalculated from the current links.

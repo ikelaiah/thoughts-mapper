@@ -130,8 +130,13 @@
         </div>
         <div class="stage-toolbar" aria-label="Map tools">
           <button id="sidebarToggleButton" class="toolbar-icon-button" type="button" title="Hide thoughts sidebar" aria-label="Hide thoughts sidebar">Menu</button>
+          <svg class="map-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M7 8 25 24M7 24 25 8" stroke="currentColor" stroke-width="3"/>
+            <g fill="currentColor"><circle cx="7" cy="8" r="5"/><circle cx="25" cy="24" r="5"/><circle cx="7" cy="24" r="5"/><circle cx="25" cy="8" r="5"/></g>
+            <circle cx="16" cy="16" r="4" fill="var(--panel)" stroke="currentColor" stroke-width="2.5"/>
+          </svg>
           <span id="mapProject"></span>
-          <button id="mapSearch" type="button" aria-label="Search all projects" title="Search all projects (Ctrl+K)"><svg class="ui-icon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><span>Search</span></button>
+          <button id="mapSearch" type="button" aria-label="Search all projects" title="Search all projects (Ctrl+K)"><svg class="ui-icon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><span>Search</span><kbd aria-hidden="true">Ctrl K</kbd></button>
           <button id="detailsToggleButton" class="toolbar-icon-button" type="button" title="Hide thought details" aria-label="Hide thought details">Details</button>
           <div class="stage-view-switch" role="group" aria-label="Workspace">
             <button id="mapViewButton" class="active" type="button" aria-pressed="true" title="Think on the map"><svg class="ui-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 14h6v6h-6zM7 10v7h7"/></svg>Think</button>
@@ -169,6 +174,7 @@
         <div id="browseBar" hidden>
           <button id="openSelection" type="button"></button>
         </div>
+        <div class="line-key"><span>Hierarchy</span><span>Related</span></div>
         <div class="zoom-tools" role="group" aria-label="Map zoom">
           <div id="depthToggle" role="group" aria-label="Visible levels">
             <span>Depth</span>

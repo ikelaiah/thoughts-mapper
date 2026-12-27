@@ -1019,3 +1019,23 @@ body:not([data-background="high-contrast"]) :is(#writingPicker, #viewPicker, #sh
   #pathDialog .path-mode, #pathDialog footer { margin-block: 2px; padding-block: 2px; }
   #pathHint { font-size: 13px; margin: 0; }
 }
+
+#pathDialog .path-find {
+  display: flex; align-items: center; flex: none; gap: 3px;
+  margin-block: 6px; padding: 3px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--stage-bg);
+}
+.path-find:focus-within { outline: 2px solid var(--action); outline-offset: 1px; }
+#pathDialog .path-find input {
+  flex: 1; min-width: 0; width: 0; padding: 8px;
+  font-size: 16px; border: none; background: transparent; color: var(--ink);
+  outline: 0; box-shadow: none;
+}
+.path-find output { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#pathDialog .path-find button { width: 40px; min-height: 40px; font-size: 20px; padding: 0; }
+.path-notes mark { background: #ffe29a; color: #443000; padding: 0; border-radius: 2px; }
+.path-notes mark.current { background: var(--action); color: var(--on-action); outline: 1px solid var(--action); }
+@media (max-height: 420px) {
+  #pathDialog .path-find { margin: 0; padding: 0; }
+  #pathDialog:has(.path-find:not([hidden])) #pathHeading { font-size: 18px; }
+}

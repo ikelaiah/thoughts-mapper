@@ -474,6 +474,12 @@
         <h3 class="path-skipped">Skipped connections</h3>
         <div class="path-omissions"></div>
       </section>
+      <div class="path-find" role="search" aria-label="Path notes" hidden>
+        <input type="search" placeholder="Find in path…" aria-label="Find in path notes" autocomplete="off" aria-keyshortcuts="Control+f Meta+f">
+        <output aria-live="polite" aria-label="Match position"></output>
+        <button type="button" aria-label="Previous match" title="Previous match (Shift + Enter)">↑</button>
+        <button type="button" aria-label="Next match" title="Next match (Enter)">↓</button>
+      </div>
       <section class="path-notes" tabindex="0" aria-label="Notes in path order" hidden></section>
       <footer class="path-export" hidden>
         <button type="button" class="path-copy">Copy Markdown</button>

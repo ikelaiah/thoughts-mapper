@@ -1,3 +1,4 @@
+import { bindPathSearch } from "./path-search";
 import type { AppElements, Link, ProjectState, Thought } from "./types";
 import { pathNotes, pathMarkdown, renderPathNotes } from "./path-notes";
 import { renderMarkdown } from "./markdown";
@@ -106,6 +107,7 @@ export function openPathDialog(dialog: HTMLDialogElement, state: ProjectState, s
   const save = dialog.querySelector<HTMLButtonElement>(".path-download");
   let route: Route | null;
   let markdown = "";
+  const showSearch = bindPathSearch(dialog, notes);
 
   function setReading(active: boolean) {
     links.setAttribute("aria-pressed", String(!active));
@@ -125,6 +127,7 @@ export function openPathDialog(dialog: HTMLDialogElement, state: ProjectState, s
       notes.replaceChildren();
       markdown = "";
     }
+    showSearch(active);
   }
 
   links.onclick = () => setReading(false);

@@ -1,12 +1,12 @@
 # Thoughts Mapper
 
-![Version](https://img.shields.io/badge/version-0.22.0-4c7fb8)
+![Version](https://img.shields.io/badge/version-0.23.0-4c7fb8)
 ![Status](https://img.shields.io/badge/status-MVP-2f8f83)
 ![Storage](https://img.shields.io/badge/storage-local--first-206b62)
 ![Stack](https://img.shields.io/badge/stack-TypeScript%20%2B%20Vite-d49436)
 ![Build](https://img.shields.io/badge/build-vite-8067b3)
 
-**Version:** `0.22.0`
+**Version:** `0.23.0`
 
 **A calm, visual second brain for people who want connections without complexity.**
 
@@ -46,6 +46,8 @@ Then open the local URL printed by Vite. Your data is saved in this browser usin
 **Try another path.** In Investigate, select a destination and choose **Paths**. Skip a connection to preview the shortest remaining route. Skip more links, restore individual connections or reset all skips. Choose **Show on map** to highlight the result. The number next to Paths counts skipped links. Escape cancels the preview. Skips apply only to this pair of thoughts and clear when you change destination, repin, leave the investigation or restore a saved view. They never delete links or change your saved views.
 
 **Read and export path notes.** In **Investigate → Paths**, choose **Notes** to read every thought from the pin to the destination, including any detour you are previewing. Return to **Connections** to change the route or show it on the map. **Copy Markdown** and **Download .md** include the current path’s titles, relationships and full note bodies. Review the notes before sharing. These exports are for reading and do not replace a JSON backup.
+
+**Find in path.** In the path reader, type a phrase or press **Ctrl/Cmd+F** to focus search. Use the arrows or **Enter** and **Shift+Enter** to move through matches. **Escape** clears the search and restores your reading position. Try a different route to run the same search on its notes. Copy and download always include the full previewed path.
 
 For example, start at *API timeout*, choose **Investigate**, then follow *Database* to *Slow query*. Compare the symptoms with the query notes while the route stays highlighted. In a connected map the path can reveal intermediate cards temporarily. **Think** clears the pin. Switching projects or reloading also clears it.
 
